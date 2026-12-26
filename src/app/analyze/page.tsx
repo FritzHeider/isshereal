@@ -1,14 +1,13 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CATEGORIES, PLATFORMS, SAMPLE_REPORTS } from '@/data/content';
 import { getVerifiedCreator } from '@/data/verified-creators';
-import { Edge } from '@/components/darkroom/Edge';
-import { Glyph, platformCode, platformGlyph, type GlyphName } from '@/components/darkroom/Glyph';
-import { Reading } from '@/components/darkroom/Reading';
+import { parseCount } from '@/lib/audit-engine';
+import { detectPlatformFromInput, normalizePlatform, parseProfileInput } from '@/lib/handle-parser';
+import { Glyph, platformGlyph, type GlyphName } from '@/components/Glyph';
+import { Avatar, PageHead, Stat } from '@/components/direct/Kit';
 
 const CATEGORY_GLYPH: Record<string, GlyphName> = {
   social: 'social',
@@ -25,27 +24,35 @@ const QUICK = [
   { label: '@cristiano', handle: 'cristiano', plat: 'instagram' },
 ];
 
-function stripHandle(raw: string) {
-  return raw
-    .replace(/^https?:\/\/(www\.)?(instagram\.com|tiktok\.com|youtube\.com\/@?)/i, '')
-    .replace(/^@/, '')
-    .split(/[/?#]/)[0]
-    .trim();
-}
+const num = (v: string) => {
+  const trimmed = v.trim();
+  if (!trimmed) return undefined;
+  const parsed = parseCount(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+};
 
-const num = (v: string) => (v.trim() ? parseFloat(v.replace(/,/g, '')) : undefined);
-
-type Status = { tone: 'info' | 'developed' | 'error'; text: string } | null;
+type Status = { tone: 'info' | 'done' | 'error'; text: string } | null;
 
 export default function AnalyzePage() {
   const router = useRouter();
-  // Read ?handle= after mount so the bench prerenders as static HTML (no fallback swap, no layout shift).
-  const [initialHandle, setInitialHandle] = useState('');
+  // Read ?handle= and ?platform= after mount so the page prerenders as static HTML.
+  const [initialParams, setInitialParams] = useState<{ handle: string; platform: string } | null>(null);
   useEffect(() => {
-    const h = new URLSearchParams(window.location.search).get('handle') || '';
+    const sp = new URLSearchParams(window.location.search);
+    const h = sp.get('handle') || '';
+    const p = sp.get('platform') || '';
+    if (p) {
+      const norm = normalizePlatform(p);
+      if (norm === 'dating' || norm === 'marketplace' || norm === 'freelance') {
+        setCategory(norm);
+      } else {
+        setCategory('social');
+        setPlatform(norm);
+      }
+    }
     if (h) {
       setHandle(h);
-      setInitialHandle(h);
+      setInitialParams({ handle: h, platform: p });
     }
   }, []);
 
@@ -62,39 +69,46 @@ export default function AnalyzePage() {
   const [status, setStatus] = useState<Status>(null);
   const [handleError, setHandleError] = useState<string | null>(null);
 
-  const loadVerified = (key: string, message: (name: string, n: number) => string) => {
-    const v = getVerifiedCreator(key);
+  const effectivePlatform = category === 'social' ? platform : category;
+
+  const loadVerified = (key: string, message: (name: string, n: number) => string, platHint = effectivePlatform) => {
+    const v = getVerifiedCreator(key, platHint);
     if (!v) return false;
     setHandle(v.handle);
+    setCategory('social');
     setPlatform(v.platform.toLowerCase());
     setFollowers(v.followers.toString());
     setFollowing(v.following.toString());
     setPosts(v.posts.toString());
-    setStatus({ tone: 'developed', text: message(v.name, v.followers) });
+    setStatus({ tone: 'done', text: message(v.name, v.followers) });
     return true;
   };
 
-  const fetchNumbers = async (raw = handle) => {
-    const clean = stripHandle(raw).toLowerCase();
+  const fetchNumbers = async (raw = handle, platOverride?: string) => {
+    const fallbackPlat = normalizePlatform(platOverride || effectivePlatform);
+    const parsed = parseProfileInput(raw, fallbackPlat);
+    const clean = parsed.handle;
+    const targetPlat = parsed.detectedPlatform ?? fallbackPlat;
+
     if (!clean) {
       setHandleError('Paste a handle or a profile link first.');
       return;
     }
     setFetching(true);
-    setStatus({ tone: 'info', text: `Pulling public numbers for @${clean}.` });
-    if (loadVerified(clean, (name, n) => `Verified public numbers for ${name}: ${n.toLocaleString('en-US')} followers.`)) {
+    setStatus({ tone: 'info', text: `Getting public numbers for @${clean} on ${targetPlat}…` });
+    if (loadVerified(clean, (name, n) => `Verified public numbers for ${name}: ${n.toLocaleString('en-US')} followers.`, targetPlat)) {
       setFetching(false);
       return;
     }
     try {
-      const res = await fetch(`/api/audit?handle=${encodeURIComponent(clean)}&platform=${platform}`);
+      const res = await fetch(`/api/audit?handle=${encodeURIComponent(clean)}&platform=${encodeURIComponent(targetPlat)}`);
       if (res.ok) {
         const data = await res.json();
-        if (data.report && data.report.followersCount > 0) {
+        if (data.report && data.report.followersCount > 0 && !data.needsInput && !data.report.needsVerification) {
           setFollowers(data.report.followersCount.toString());
           if (data.report.followingCount) setFollowing(data.report.followingCount.toString());
           if (data.report.postsCount) setPosts(data.report.postsCount.toString());
-          setStatus({ tone: 'developed', text: `Pulled live numbers for ${data.report.name}: ${data.report.followers}.` });
+          setStatus({ tone: 'done', text: `Got live numbers for ${data.report.name}: ${data.report.followers}.` });
         } else {
           setStatus({ tone: 'error', text: `The platform didn’t share @${clean}’s numbers. Type in what the profile shows and we’ll check those.` });
         }
@@ -109,19 +123,24 @@ export default function AnalyzePage() {
   };
 
   useEffect(() => {
-    if (!initialHandle) return;
-    const clean = stripHandle(initialHandle).toLowerCase();
-    if (!loadVerified(clean, (name, n) => `Loaded verified public numbers for ${name}: ${n.toLocaleString('en-US')} followers.`)) {
-      fetchNumbers(initialHandle);
+    if (!initialParams?.handle) return;
+    const targetPlat = normalizePlatform(initialParams.platform || 'instagram');
+    const parsed = parseProfileInput(initialParams.handle, targetPlat);
+    const clean = parsed.handle;
+    const plat = parsed.detectedPlatform ?? targetPlat;
+    if (!clean) return;
+    if (!loadVerified(clean, (name, n) => `Loaded verified public numbers for ${name}: ${n.toLocaleString('en-US')} followers.`, plat)) {
+      fetchNumbers(initialParams.handle, plat);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialHandle]);
+  }, [initialParams]);
 
   const loadPreset = (id: string) => {
     if (loadVerified(id, (name, n) => `Loaded verified profile ${name}: ${n.toLocaleString('en-US')} followers.`)) return;
     const rep = SAMPLE_REPORTS.find((r) => r.id === id);
     if (!rep) return;
     setHandle(rep.handle);
+    setCategory('social');
     if (rep.id === 'mrbeast') {
       setPlatform('youtube'); setFollowers('342000000'); setFollowing('240'); setPosts('820');
     } else if (rep.id === 'lucamodels') {
@@ -129,12 +148,16 @@ export default function AnalyzePage() {
     } else if (rep.id === 'maya') {
       setPlatform('tiktok'); setFollowers('1200000'); setFollowing('410'); setPosts('340');
     }
-    setStatus({ tone: 'developed', text: `Loaded the example ${rep.handle}. These numbers are fictional.` });
+    setStatus({ tone: 'done', text: `Loaded the example ${rep.handle}. These numbers are fictional.` });
   };
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = stripHandle(handle);
+    const fallbackPlat = normalizePlatform(effectivePlatform);
+    const parsed = parseProfileInput(handle, fallbackPlat);
+    const clean = parsed.handle;
+    const targetPlat = parsed.detectedPlatform ?? fallbackPlat;
+
     if (!clean) {
       setHandleError('Paste a handle or a profile link first.');
       document.getElementById('an-handle')?.focus();
@@ -147,7 +170,7 @@ export default function AnalyzePage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          platform,
+          platform: targetPlat,
           handle: clean,
           followers: num(followers),
           following: num(following),
@@ -158,203 +181,247 @@ export default function AnalyzePage() {
       });
       if (res.ok) {
         const data = await res.json();
-        if (data.report) {
+        if (data.report && data.report.followersCount > 0 && !data.needsInput && !data.report.needsVerification) {
           try {
             localStorage.setItem(`audit_${data.report.id}`, JSON.stringify(data.report));
             localStorage.setItem('isshereal_last_report', JSON.stringify(data.report));
           } catch {
             /* storage blocked: the report page fetches again */
           }
-          router.push(`/report/${data.report.id}`);
+          router.push(`/report/${encodeURIComponent(data.report.id)}`);
           return;
         }
+        router.push(`/report/${encodeURIComponent(`${targetPlat}_${clean}`)}?platform=${encodeURIComponent(targetPlat)}`);
+        return;
       }
     } catch {
       /* fall through to the report page, which asks for numbers if needed */
     }
     setBusy(false);
-    router.push(`/report/ig_${clean}`);
+    router.push(`/report/${encodeURIComponent(`${targetPlat}_${clean}`)}?platform=${encodeURIComponent(targetPlat)}`);
   };
 
   const f = num(followers) || 0;
   const er = f > 0 ? (((num(likes) || 0) + (num(comments) || 0)) / f) * 100 : 0;
-  const ready = !!stripHandle(handle);
-  const platformLabel = PLATFORMS.find((p) => p.id === platform)?.label || platform;
+  const ready = !!parseProfileInput(handle, normalizePlatform(effectivePlatform)).handle;
+  const statusTitle = status
+    ? status.tone === 'error'
+      ? 'Something went wrong'
+      : status.tone === 'done'
+        ? 'Numbers loaded'
+        : 'Working on it'
+    : 'Nothing checked yet';
 
   return (
-    <>
-      <section className="bench band band--contact page-grid" aria-labelledby="bench-title">
-        <Edge frame="00" label="Loading bench" />
-        <div className="bench__top">
-          <nav className="crumbs" aria-label="Breadcrumb">
-            <ol>
-              <li><Link href="/">Home</Link></li>
-              <li><span aria-current="page">Check a profile</span></li>
-            </ol>
-          </nav>
-          <h1 id="bench-title" className="bench__title display-l">
-            Check a <span className="safe">profile</span>
-          </h1>
-          <p className="bench__lede lede">
-            Paste a profile. We pull the public numbers where the platform shares them; where it doesn’t, you type in what the
-            profile shows. Then we score it.
-          </p>
+    /* One wrapper, like the homepage, so the old per-section heading reveal in motion.css does not apply. */
+    <div className="an-page">
+      <PageHead
+        id="analyze-title"
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Check a profile' }]}
+        pill="Free · No sign-up · Nothing locked"
+        title="Check a profile"
+        lede="Paste a profile. We get the public numbers where the platform shares them. Where it doesn’t, type in what the profile shows. Then we score it."
+      />
+
+      <section className="dh-section" aria-label="Profile check form">
+        <div className="dh-wrap">
+          <form className="dh-two an-form" onSubmit={onSubmit} noValidate>
+            <div className="dh-stack">
+              <div className="dh-panel" role="group" aria-labelledby="an-type-title">
+                <div className="dh-panel__head">
+                  <h2 id="an-type-title" className="dh-panel__title">What kind of profile is it?</h2>
+                </div>
+                <div className="dh-panel__body">
+                  <div className="dh-chips">
+                    {CATEGORIES.map((c) => (
+                      <button key={c.id} type="button" className="dh-chip" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>
+                        <Glyph name={CATEGORY_GLYPH[c.id] || 'social'} size={16} />
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="dh-help">{CATEGORIES.find((c) => c.id === category)?.desc}</p>
+                  {category === 'social' && (
+                    <div className="dh-field">
+                      <span className="dh-field__label" id="an-platform-label">Platform</span>
+                      <div className="dh-chips" role="group" aria-labelledby="an-platform-label">
+                        {PLATFORMS.map((p) => (
+                          <button key={p.id} type="button" className="dh-chip" aria-pressed={platform === p.id} onClick={() => setPlatform(p.id)}>
+                            <Glyph name={platformGlyph(p.label)} size={16} />
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="dh-panel" role="group" aria-labelledby="an-profile-title">
+                <div className="dh-panel__head">
+                  <h2 id="an-profile-title" className="dh-panel__title">Which profile?</h2>
+                </div>
+                <div className="dh-panel__body">
+                  <div className="dh-field">
+                    <label className="dh-field__label" htmlFor="an-handle">Handle or profile link</label>
+                    <div className="an-handle">
+                      <input
+                        id="an-handle"
+                        className="dh-input"
+                        type="text"
+                        value={handle}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setHandle(val);
+                          setHandleError(null);
+                          const detected = detectPlatformFromInput(val);
+                          if (detected) {
+                            if (detected === 'dating' || detected === 'marketplace' || detected === 'freelance') {
+                              setCategory(detected);
+                            } else {
+                              setCategory('social');
+                              setPlatform(detected);
+                            }
+                          }
+                        }}
+                        placeholder="@handle or profile link"
+                        autoComplete="off"
+                        autoCapitalize="off"
+                        spellCheck={false}
+                        maxLength={240}
+                        aria-invalid={handleError ? true : undefined}
+                        aria-describedby="an-handle-msg"
+                      />
+                      <button type="button" className="dh-btn dh-btn--ghost" onClick={() => fetchNumbers()} disabled={fetching || !ready}>
+                        <Glyph name="refresh" size={16} />
+                        {fetching ? 'Getting numbers…' : 'Get numbers'}
+                      </button>
+                    </div>
+                    <p id="an-handle-msg" className="dh-error" hidden={!handleError}>
+                      {handleError}
+                    </p>
+                  </div>
+                  <div className="an-quick">
+                    <span className="dh-help">Or try a verified example</span>
+                    <div className="dh-chips">
+                      {QUICK.map((q) => (
+                        <button
+                          key={q.handle}
+                          type="button"
+                          className="dh-chip"
+                          onClick={() => {
+                            setPlatform(q.plat);
+                            if (!loadVerified(q.handle, (name, n) => `Loaded verified numbers for ${name}: ${n.toLocaleString('en-US')} followers.`, q.plat)) setHandle(q.label);
+                          }}
+                        >
+                          {q.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="dh-panel" role="group" aria-labelledby="an-numbers-title">
+                <div className="dh-panel__head">
+                  <h2 id="an-numbers-title" className="dh-panel__title">Public numbers</h2>
+                  <span className="dh-subtle">Optional if we can get them for you</span>
+                </div>
+                <div className="dh-panel__body">
+                  <div className="an-numbers">
+                    <div className="dh-field">
+                      <label className="dh-field__label" htmlFor="an-followers">Followers</label>
+                      <input id="an-followers" className="dh-input" inputMode="numeric" value={followers} onChange={(e) => setFollowers(e.target.value)} placeholder="48,000" />
+                    </div>
+                    <div className="dh-field">
+                      <label className="dh-field__label" htmlFor="an-following">Following</label>
+                      <input id="an-following" className="dh-input" inputMode="numeric" value={following} onChange={(e) => setFollowing(e.target.value)} placeholder="820" />
+                    </div>
+                    <div className="dh-field">
+                      <label className="dh-field__label" htmlFor="an-posts">Posts or videos</label>
+                      <input id="an-posts" className="dh-input" inputMode="numeric" value={posts} onChange={(e) => setPosts(e.target.value)} placeholder="140" />
+                    </div>
+                    <div className="dh-field">
+                      <label className="dh-field__label" htmlFor="an-likes">Average likes per post</label>
+                      <input id="an-likes" className="dh-input" inputMode="numeric" value={likes} onChange={(e) => setLikes(e.target.value)} placeholder="1,200" />
+                    </div>
+                    <div className="dh-field">
+                      <label className="dh-field__label" htmlFor="an-comments">Average comments per post</label>
+                      <input id="an-comments" className="dh-input" inputMode="numeric" value={comments} onChange={(e) => setComments(e.target.value)} placeholder="45" />
+                    </div>
+                    <Stat
+                      small
+                      label="Engagement rate, updates as you type"
+                      value={er.toFixed(2)}
+                      unit="%"
+                      tone={f > 0 && er > 0 ? 'low' : undefined}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <aside className="an-side" aria-label="Status and examples">
+              <div className="dh-card">
+                <div
+                  className="dh-callout an-status"
+                  data-tone={status ? (status.tone === 'error' ? 'high' : status.tone === 'done' ? 'low' : 'info') : undefined}
+                  role="status"
+                >
+                  {status?.tone === 'info' ? <span className="dh-spinner" aria-hidden="true" /> : null}
+                  <div>
+                    <p className="an-status__title">{statusTitle}</p>
+                    <p>
+                      {status
+                        ? status.text
+                        : 'Paste a handle or link to start. We never ask for a login, and we only read public numbers.'}
+                    </p>
+                  </div>
+                </div>
+                <button type="submit" className="dh-btn dh-btn--primary dh-btn--lg dh-btn--block" disabled={busy}>
+                  {busy ? 'Checking…' : 'Check profile'}
+                </button>
+                <p className="an-fine">A score is evidence about an audience, not a verdict on a person.</p>
+              </div>
+
+              <div className="dh-card">
+                <h2 className="dh-panel__title">Or load an example</h2>
+                <ul className="an-examples" role="list">
+                  {SAMPLE_REPORTS.slice(0, 3).map((r) => (
+                    <li key={r.id}>
+                      <button type="button" className="dh-example" onClick={() => loadPreset(r.id)}>
+                        <Avatar src={r.avatarImage} name={r.handle} />
+                        <span className="dh-example__text">
+                          <span className="dh-example__handle">{r.handle}</span>
+                          <span className="dh-example__meta">
+                            {r.platform} · {r.followers}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </aside>
+          </form>
         </div>
       </section>
 
-      <section className="bench band band--flush page-grid" aria-label="Examination form">
-        <form className="bench__layout" onSubmit={onSubmit} noValidate>
-          <div className="bench__form">
-            <fieldset className="bench__group">
-              <legend className="bench__legend"><span className="label text-safe">A</span> What kind of profile</legend>
-              <div className="chips" role="group" aria-label="Profile type">
-                {CATEGORIES.map((c) => (
-                  <button key={c.id} type="button" className="chip" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>
-                    <Glyph name={CATEGORY_GLYPH[c.id] || 'social'} size={16} />
-                    {c.label}
-                  </button>
-                ))}
-              </div>
-              <p className="field__hint">{CATEGORIES.find((c) => c.id === category)?.desc}</p>
-              {category === 'social' && (
-                <div className="chips bench__platforms" role="group" aria-label="Platform">
-                  {PLATFORMS.map((p) => (
-                    <button key={p.id} type="button" className="chip" aria-pressed={platform === p.id} onClick={() => setPlatform(p.id)}>
-                      <Glyph name={platformGlyph(p.label)} size={16} />
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </fieldset>
-
-            <fieldset className="bench__group">
-              <legend className="bench__legend"><span className="label text-safe">B</span> The profile</legend>
-              <div className="filmfield">
-                <span className="filmfield__code" aria-hidden="true">
-                  <Glyph name={platformGlyph(platformLabel)} size={18} />
-                  {platformCode(platformLabel)}
-                </span>
-                <span className="filmfield__body">
-                  <label className="filmfield__label" htmlFor="an-handle">Handle or profile link <span className="text-safe">required</span></label>
-                  <input
-                    id="an-handle"
-                    className="filmfield__input"
-                    type="text"
-                    value={handle}
-                    onChange={(e) => {
-                      setHandle(e.target.value);
-                      setHandleError(null);
-                    }}
-                    placeholder="@handle or profile link"
-                    autoComplete="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    maxLength={120}
-                    aria-invalid={handleError ? true : undefined}
-                    aria-describedby="an-handle-msg"
-                  />
-                </span>
-                <button type="button" className="btn btn--line" onClick={() => fetchNumbers()} disabled={fetching || !ready}>
-                  <Glyph name="refresh" size={16} />
-                  {fetching ? 'Pulling' : 'Pull numbers'}
-                </button>
-                <p id="an-handle-msg" className="filmfield__status" data-tone={handleError ? 'error' : undefined} hidden={!handleError}>
-                  {handleError}
-                </p>
-              </div>
-              <div className="bench__quick">
-                <span className="label text-2">Verified examples</span>
-                <div className="chips">
-                  {QUICK.map((q) => (
-                    <button
-                      key={q.handle}
-                      type="button"
-                      className="chip"
-                      onClick={() => {
-                        setPlatform(q.plat);
-                        if (!loadVerified(q.handle, (name, n) => `Loaded verified numbers for ${name}: ${n.toLocaleString('en-US')} followers.`)) setHandle(q.label);
-                      }}
-                    >
-                      {q.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </fieldset>
-
-            <fieldset className="bench__group">
-              <legend className="bench__legend"><span className="label text-safe">C</span> Public numbers <span className="text-2 bench__optional">optional if we can pull them</span></legend>
-              <div className="bench__numbers">
-                <div className="field">
-                  <label className="field__label" htmlFor="an-followers">Followers</label>
-                  <input id="an-followers" className="input" inputMode="numeric" value={followers} onChange={(e) => setFollowers(e.target.value)} placeholder="48,000" />
-                </div>
-                <div className="field">
-                  <label className="field__label" htmlFor="an-following">Following</label>
-                  <input id="an-following" className="input" inputMode="numeric" value={following} onChange={(e) => setFollowing(e.target.value)} placeholder="820" />
-                </div>
-                <div className="field">
-                  <label className="field__label" htmlFor="an-posts">Posts or videos</label>
-                  <input id="an-posts" className="input" inputMode="numeric" value={posts} onChange={(e) => setPosts(e.target.value)} placeholder="140" />
-                </div>
-                <div className="field">
-                  <label className="field__label" htmlFor="an-likes">Average likes per post</label>
-                  <input id="an-likes" className="input" inputMode="numeric" value={likes} onChange={(e) => setLikes(e.target.value)} placeholder="1,200" />
-                </div>
-                <div className="field">
-                  <label className="field__label" htmlFor="an-comments">Average comments per post</label>
-                  <input id="an-comments" className="input" inputMode="numeric" value={comments} onChange={(e) => setComments(e.target.value)} placeholder="45" />
-                </div>
-                <div className="bench__er">
-                  <Reading value={er.toFixed(2)} label="Engagement, live" size="m" tone={f > 0 && er > 0 ? 'developed' : 'neutral'} />
-                </div>
-              </div>
-            </fieldset>
-          </div>
-
-          <aside className="bench__side" aria-label="Result">
-            <div className="bench__tray">
-              {status ? (
-                <div className={`state ${status.tone === 'error' ? 'state--fogged' : 'state--notice'}`} role="status">
-                  <span className="state__mark"><Glyph name={status.tone === 'error' ? 'fogged' : status.tone === 'developed' ? 'developed' : 'timer'} size={28} /></span>
-                  <div className="state__body">
-                    <p className="state__title">{status.tone === 'error' ? 'Something went wrong' : status.tone === 'developed' ? 'Numbers in' : 'Checking'}</p>
-                    <p>{status.text}</p>
-                  </div>
-                </div>
-              ) : (
-                <div className="state" role="status">
-                  <span className="state__mark"><Glyph name="tray" size={28} /></span>
-                  <div className="state__body">
-                    <p className="state__title">Nothing checked yet</p>
-                    <p>Paste a handle or link to start. We never ask for a login, and we only read public numbers.</p>
-                  </div>
-                </div>
-              )}
-              <button type="submit" className="btn btn--safe btn--wide bench__go" disabled={busy}>
-                {busy ? 'Checking…' : 'Check profile'} <Glyph name="arrow-right" size={18} />
-              </button>
-              <p className="bench__fine">A score is evidence about an audience, not a verdict on a person.</p>
-            </div>
-
-            <div className="bench__examples contact" data-room="dark">
-              <p className="label text-2">Or load an example</p>
-              <div className="bench__frames">
-                {SAMPLE_REPORTS.slice(0, 3).map((r, i) => (
-                  <button key={r.id} type="button" className="frame" onClick={() => loadPreset(r.id)}>
-                    <span className="frame__img">
-                      <Image src={r.avatarImage} alt="" width={200} height={200} sizes="6rem" />
-                    </span>
-                    <span className="frame__code"><span>{String(i + 1).padStart(2, '0')} ▸ {platformCode(r.platform)}</span></span>
-                    <span className="frame__title">{r.handle}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </aside>
-        </form>
+      <section className="dh-section dh-section--tint" aria-labelledby="an-steps-title">
+        <div className="dh-wrap">
+          <h2 id="an-steps-title" className="dh-h2">What happens when you check</h2>
+          <p className="dh-sub">
+            We read what the profile shows anyone and compare it with what is normal for an account that size. No login,
+            and nothing is stored about you.
+          </p>
+          <ol className="dh-steps" role="list">
+            <li><b>1</b> Paste a handle or link</li>
+            <li><b>2</b> We get the public numbers</li>
+            <li><b>3</b> You add anything missing</li>
+            <li><b>4</b> You get the score and reasons</li>
+          </ol>
+        </div>
       </section>
-    </>
+    </div>
   );
 }

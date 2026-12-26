@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { detectPlatformFromInput, parseProfileInput, type SupportedPlatform } from '@/lib/handle-parser';
 
 /**
  * Search-first hero: one field, platform tabs, straight to the report.
@@ -19,32 +20,11 @@ const TABS: { id: PlatformId; label: string; placeholder: string }[] = [
   { id: 'freelance', label: 'Fiverr / Upwork', placeholder: 'freelancer profile link' },
 ];
 
-/** Infer the platform from a pasted link so the right tab lights up. */
-function detectPlatform(q: string): PlatformId | null {
-  const s = q.toLowerCase();
-  if (s.includes('instagram.com')) return 'instagram';
-  if (s.includes('tiktok.com')) return 'tiktok';
-  if (s.includes('youtube.com') || s.includes('youtu.be')) return 'youtube';
-  if (s.includes('x.com/') || s.includes('twitter.com')) return 'x';
-  if (s.includes('tinder') || s.includes('hinge') || s.includes('bumble')) return 'dating';
-  if (s.includes('fiverr.com') || s.includes('upwork.com')) return 'freelance';
-  return null;
-}
-
-/** Reduce a handle or profile URL to the bare username. */
-function cleanHandle(q: string): string {
-  return q
-    .trim()
-    .replace(/^https?:\/\/(www\.|m\.)?/i, '')
-    .replace(/^(instagram\.com|tiktok\.com|youtube\.com|x\.com|twitter\.com|fiverr\.com|upwork\.com\/freelancers)\//i, '')
-    .replace(/^@/, '')
-    .split(/[/?#\s]/)[0]
-    .replace(/^@/, '')
-    .trim();
-}
+const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
 
 export function SearchHero() {
   const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<PlatformId>('instagram');
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,44 +32,66 @@ export function SearchHero() {
 
   const current = TABS.find((t) => t.id === tab)!;
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      e.preventDefault();
+      inputRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const onChange = (value: string) => {
     setQuery(value);
-    const detected = detectPlatform(value);
-    if (detected && detected !== tab) setTab(detected);
+    const detected = detectPlatformFromInput(value);
+    if (detected && TAB_IDS.has(detected) && detected !== tab) {
+      setTab(detected as PlatformId);
+    }
     if (status?.tone === 'error') setStatus(null);
   };
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const handle = cleanHandle(query);
+    const parsed = parseProfileInput(query, tab);
+    const handle = parsed.handle;
+    const effectivePlatform: SupportedPlatform = parsed.detectedPlatform ?? tab;
+
     if (!handle) {
-      setStatus({ tone: 'error', text: 'Paste a handle or profile link to check.' });
+      setStatus({ tone: 'error', text: 'Paste a profile handle or profile link to check.' });
+      inputRef.current?.focus();
       return;
     }
+
     setBusy(true);
     setStatus({ tone: 'info', text: `Checking @${handle}…` });
     try {
       const res = await fetch('/api/audit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ platform: tab, handle }),
+        body: JSON.stringify({ platform: effectivePlatform, handle }),
       });
       if (!res.ok) throw new Error(`audit ${res.status}`);
       const data = await res.json();
-      if (data.report && data.report.followersCount > 0) {
+      if (data.report && data.report.followersCount > 0 && !data.needsInput && !data.report.needsVerification) {
         try {
           localStorage.setItem(`audit_${data.report.id}`, JSON.stringify(data.report));
           localStorage.setItem('isshereal_last_report', JSON.stringify(data.report));
         } catch {
           /* storage blocked: the report page fetches again */
         }
-        router.push(`/report/${data.report.id}`);
+        router.push(`/report/${encodeURIComponent(data.report.id)}`);
         return;
       }
-      router.push(`/report/${tab === 'instagram' ? 'ig_' : ''}${encodeURIComponent(handle)}`);
+      router.push(
+        `/report/${encodeURIComponent(`${effectivePlatform}_${handle}`)}?platform=${encodeURIComponent(effectivePlatform)}`,
+      );
     } catch {
-      // The report page asks for the public numbers when the platform does not answer.
-      router.push(`/report/ig_${encodeURIComponent(handle)}`);
+      router.push(
+        `/report/${encodeURIComponent(`${effectivePlatform}_${handle}`)}?platform=${encodeURIComponent(effectivePlatform)}`,
+      );
     } finally {
       setBusy(false);
     }
@@ -125,6 +127,7 @@ export function SearchHero() {
           <div className="dh-search__box">
             <span className="dh-search__at" aria-hidden="true">@</span>
             <input
+              ref={inputRef}
               id="dh-handle"
               className="dh-search__input"
               type="text"
@@ -133,7 +136,7 @@ export function SearchHero() {
               autoCapitalize="off"
               spellCheck={false}
               enterKeyHint="search"
-              maxLength={160}
+              maxLength={240}
               placeholder={current.placeholder}
               value={query}
               onChange={(e) => onChange(e.target.value)}

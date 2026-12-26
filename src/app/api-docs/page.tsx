@@ -1,28 +1,25 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Edge } from '@/components/darkroom/Edge';
-import { Glyph } from '@/components/darkroom/Glyph';
-import { Crumbs } from '@/components/library/Crumbs';
-import { Specimen } from '@/components/library/Specimen';
+import { PageHead } from '@/components/direct/Kit';
 
 const DESCRIPTION =
-  'Technical publication AD-1: the isshereal audit API. One endpoint, GET and POST, JSON responses, no keys, 60 requests a minute per IP address.';
+  'The isshereal.com audit API. One endpoint, GET and POST, JSON responses, no keys, 60 requests a minute per IP address.';
 
 export const metadata: Metadata = {
-  title: 'API docs: technical publication AD-1',
+  title: 'API docs',
   description: DESCRIPTION,
   alternates: { canonical: '/api-docs' },
   openGraph: {
-    title: 'API docs: technical publication AD-1 · isshereal.com',
+    title: 'API docs · isshereal.com',
     description: DESCRIPTION,
     url: 'https://isshereal.com/api-docs',
     type: 'article',
-    images: [{ url: '/api/og', width: 1200, height: 630, alt: 'A technical data sheet for the isshereal audit API.' }],
+    images: [{ url: '/api/og', width: 1200, height: 630, alt: 'isshereal.com audit API documentation.' }],
   },
 };
 
-/* Specimens are real outputs of the scoring engine, captured for this
-   publication. Only the timestamps are fixed. */
+/* The examples are real outputs of the scoring engine, captured for this
+   page. Only the timestamps are fixed. */
 
 const GET_RESPONSE = {
   success: true,
@@ -65,39 +62,41 @@ const POST_BODY = {
 const POST_RESPONSE = {
   success: true,
   report: {
-    id: 'instagram_exampleshop',
+    id: 'instagram_example.shop',
     name: 'Example Shop',
     handle: '@example.shop',
     platform: 'Instagram',
-    score: 72,
+    score: 48,
     followers: '48.2K followers',
     followersCount: 48210,
     followingCount: 6900,
     postsCount: 37,
-    verdict: 'Likely authentic',
-    fakePct: 33,
-    realPct: 67,
-    avatarImage: 'https://ui-avatars.com/api/?name=exampleshop&background=059669&color=ffffff&bold=true',
-    engagementRate: '3.2%',
-    suspiciousSpike: 'Minor follower inflow fluctuation detected',
-    riskSignals: ['Zero active engagement pod or automated script signatures detected'],
+    verdict: 'Mostly fake',
+    fakePct: 57,
+    realPct: 43,
+    avatarImage: '',
+    engagementRate: 'Not shared',
+    suspiciousSpike: 'Velocity anomaly: concentrated follower burst detected in previous cycles',
+    riskSignals: ['High following count relative to audience size indicates automated follow-unfollow loops'],
     verifiedSignals: ['Public profile indexed and verifiable in standard registries'],
     isLive: true,
-    timestamp: '2026-10-30T09:02:29.954Z',
+    timestamp: '2026-12-07T09:02:29.954Z',
   },
 };
 
 const NEEDS_INPUT_RESPONSE = {
   success: true,
   report: {
-    id: 'instagram_someonenew',
+    id: 'instagram_someone.new',
     handle: '@someone.new',
-    score: 72,
+    score: 0,
     followersCount: 0,
     followingCount: 0,
     postsCount: 0,
-    fakePct: 33,
-    realPct: 67,
+    fakePct: 0,
+    realPct: 0,
+    verdict: 'Verification required',
+    isLive: false,
     needsVerification: true,
   },
   needsInput: true,
@@ -106,431 +105,522 @@ const NEEDS_INPUT_RESPONSE = {
 };
 
 const CONTENTS = [
-  { id: 'ad-1-1', code: 'AD-1.1', title: 'Before you call' },
-  { id: 'ad-1-2', code: 'AD-1.2', title: 'GET /api/audit' },
-  { id: 'ad-1-3', code: 'AD-1.3', title: 'POST /api/audit' },
-  { id: 'ad-1-4', code: 'AD-1.4', title: 'When no numbers come back' },
-  { id: 'ad-1-5', code: 'AD-1.5', title: 'The report object' },
-  { id: 'ad-1-6', code: 'AD-1.6', title: 'Errors and limits' },
-  { id: 'ad-1-7', code: 'AD-1.7', title: 'Keys and higher limits' },
+  { id: 'quick-start', title: 'Quick start' },
+  { id: 'before-you-call', title: 'Before you call' },
+  { id: 'get-audit', title: 'GET /api/audit' },
+  { id: 'post-audit', title: 'POST /api/audit' },
+  { id: 'needs-input', title: 'When no numbers come back' },
+  { id: 'report-object', title: 'The report object' },
+  { id: 'errors', title: 'Errors and rate limits' },
+  { id: 'higher-limits', title: 'Keys and higher limits' },
 ];
+
+const GET_CURL = `curl "https://isshereal.com/api/audit?handle=nasa&platform=instagram"
+# A saved profile: answers without a live read`;
+
+const POST_CURL = `curl -X POST "https://isshereal.com/api/audit" \\
+  -H "Content-Type: application/json" \\
+  -d '${JSON.stringify(POST_BODY)}'`;
+
+const HEADERS_200 = `Content-Type: application/json
+Cache-Control: public, s-maxage=86400,
+  stale-while-revalidate=43200`;
+
+const RESPONSE_429 = `Retry-After: 60
+
+{
+  "error": "Too many requests. Please try again later."
+}`;
+
+/** A labelled code block that scrolls inside its own box and can be reached by keyboard. */
+function Code({ label, children }: { label: string; children: string }) {
+  return (
+    <figure>
+      <figcaption className="docs-code-label">{label}</figcaption>
+      <pre className="dh-code docs-code" tabIndex={0} role="region" aria-label={label}>
+        <code>{children}</code>
+      </pre>
+    </figure>
+  );
+}
+
+/** A table that scrolls sideways inside its own box on narrow screens. */
+function TableWrap({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="dh-tablewrap docs-scroll" tabIndex={0} role="region" aria-label={label}>
+      <table className="dh-table docs-table">{children}</table>
+    </div>
+  );
+}
 
 const REPORT_FIELDS: [string, string, string][] = [
   ['id', 'string', 'Platform and handle joined, for example instagram_nasa. Use it to build a report link: /report/{id}.'],
   ['name', 'string', 'Display name as read from the profile or as you sent it.'],
   ['handle', 'string', 'Handle with a leading @.'],
-  ['platform', 'string', 'Instagram, YouTube, TikTok, Reddit, X, Social, Dating, Marketplace or Freelance.'],
-  ['score', 'number', 'Authenticity score out of 100; computed reports fall between 12 and 98. A heuristic over public numbers; see About for the method.'],
+  ['platform', 'string', 'Instagram, YouTube, TikTok, X, Bluesky, Reddit, Social, Dating, Marketplace or Freelance.'],
+  ['score', 'number', 'Authenticity score out of 100; computed reports fall between 12 and 98 (0 when unreached).'],
   ['followers', 'string', 'Follower count in short form, for display only.'],
   ['followersCount', 'number', 'Follower count as an integer.'],
   ['followingCount', 'number', 'Accounts the profile follows.'],
   ['postsCount', 'number', 'Public posts.'],
-  ['verdict', 'string', 'Short written verdict. Wording varies for profiles on file.'],
-  ['realPct', 'number', 'Real share. Computed reports derive it from the score; it is not counted follower by follower. Profiles on file carry their filed value.'],
+  ['verdict', 'string', 'Short written verdict. Wording varies for saved profiles.'],
+  ['realPct', 'number', 'Real share. Computed reports derive it from the score; it is not counted follower by follower. Saved profiles carry their saved value.'],
   ['fakePct', 'number', 'Fake share. Always 100 minus realPct.'],
   ['avatarImage', 'string', 'Avatar URL. A generated initials image when none was available.'],
-  ['engagementRate', 'string', 'Measured from likes and comments when you sent them; otherwise the expected rate for the audience tier.'],
+  ['engagementRate', 'string', 'Measured from likes and comments when available or sent; otherwise "Not shared".'],
   ['suspiciousSpike', 'string', 'One-line note on growth, chosen from the score band.'],
   ['riskSignals', 'string[]', 'Risk signals: what counted against the profile.'],
   ['verifiedSignals', 'string[]', 'Positive signals: what counted for it.'],
-  ['isLive', 'boolean', 'Currently always true. Do not use it to tell fresh reads from cached ones.'],
-  ['needsVerification', 'boolean', 'Present and true when nothing could be read. The readings are placeholders.'],
+  ['isLive', 'boolean', 'True when numbers were measured or verified; false when the platform could not be reached.'],
+  ['needsVerification', 'boolean', 'Present and true when nothing could be read. The numbers are placeholders.'],
   ['timestamp', 'string', 'ISO 8601 time the report was computed.'],
 ];
 
 export default function ApiDocsPage() {
   return (
-    <article className="manual">
-      {/* 01 · Cover sheet */}
-      <section className="band band--tray page-grid manual-cover" aria-labelledby="manual-title">
-        <Edge frame="01" label="Publication AD-1" />
-        <Crumbs trail={[{ label: 'Home', href: '/' }, { label: 'API docs' }]} />
-        <div className="cols manual-cover__grid">
-          <div className="head manual-cover__title">
-            <p className="head__kicker label">Technical publication AD-1 · Revised October 2026</p>
-            <h1 id="manual-title">
-              The audit <span className="text-safe">API</span>
-            </h1>
-            <p className="head__lede">
-              One endpoint that examines a public profile and returns the same report you see on the site, as JSON.
-              It reads public numbers only. It never logs in to anything.
-            </p>
-          </div>
+    <>
+      <PageHead
+        id="api-title"
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'API docs' }]}
+        pill="Beta · Revised October 2026"
+        title="Audit API"
+        lede="One endpoint that checks a public profile and returns the same report you see on the site, as JSON. It reads public numbers only. It never logs in to anything."
+      />
 
-          <aside className="manual-plate" aria-label="Publication data">
-            <p className="manual-plate__code label">Data · AD-1.0</p>
-            <dl className="specs">
-              <dt>Base URL</dt>
-              <dd>
-                <code>https://isshereal.com</code>
-              </dd>
-              <dt>Endpoint</dt>
-              <dd>
-                <code>/api/audit</code>, GET and POST
-              </dd>
-              <dt>Format</dt>
-              <dd>JSON, UTF-8</dd>
-              <dt>Keys</dt>
-              <dd>None. Every call is anonymous.</dd>
-              <dt>Rate</dt>
-              <dd>
-                <span className="tabular">60</span> requests a minute per IP address
-              </dd>
-              <dt>Status</dt>
-              <dd>Beta. Fields may be added; none will be renamed without notice here.</dd>
-            </dl>
-          </aside>
-
-          <nav className="manual-contents" aria-label="Contents">
-            <p className="label text-2">Contents</p>
-            <ol>
-              {CONTENTS.map((c) => (
-                <li key={c.id}>
-                  <a href={`#${c.id}`}>
-                    <span className="manual-contents__code">{c.code}</span>
-                    <span>{c.title}</span>
-                  </a>
-                </li>
-              ))}
-            </ol>
-          </nav>
-        </div>
-      </section>
-
-      {/* AD-1.1 · Before you call */}
-      <section id="ad-1-1" className="band band--rule page-grid manual-entry" aria-labelledby="ad-1-1-title">
-        <Edge frame="02" label="AD-1.1" />
-        <div className="cols">
-          <div className="manual-entry__text prose">
-            <p className="manual-code">AD-1.1</p>
-            <h2 id="ad-1-1-title">Before you call</h2>
-            <p>
-              Call the API from a server, not from a browser on another site. Requests from other origins don’t get
-              a cross-origin allowance, so a browser will refuse to hand you the response. A server, a script or a
-              terminal works.
-            </p>
-            <p>
-              There are no keys and no accounts. Requests are counted against the IP address they arrive from, at
-              60 a minute. The count is kept in server memory, so treat 60 as a ceiling rather than a promise.
-            </p>
-            <p>
-              Successful responses are cacheable for a day (<code>s-maxage=86400</code>). Two calls for the same
-              handle within that window can return the same report, timestamp included.
-            </p>
-            <p>
-              <em>
-                A score is evidence about an audience, not a verdict on a person.
-              </em>{' '}
-              If you show these numbers to anyone, show them that sentence too.
-            </p>
-          </div>
-          <div className="manual-entry__specimens">
-            <Specimen code="Fig. 1.1" title="Response headers, 200">
-              <span className="tok-key">Content-Type</span>: application/json{'\n'}
-              <span className="tok-key">Cache-Control</span>: public, s-maxage=<span className="tok-num">86400</span>,
-              {'\n  '}stale-while-revalidate=<span className="tok-num">43200</span>
-            </Specimen>
-          </div>
-        </div>
-      </section>
-
-      {/* AD-1.2 · GET */}
-      <section id="ad-1-2" className="band band--rule page-grid manual-entry" aria-labelledby="ad-1-2-title">
-        <Edge frame="03" label="AD-1.2" />
-        <div className="cols">
-          <div className="manual-entry__text prose">
-            <p className="manual-code">AD-1.2</p>
-            <h2 id="ad-1-2-title">
-              <span className="manual-method">GET</span> /api/audit
-            </h2>
-            <p>Examine a profile by handle. The server works through these sources in order and stops at the first that answers:</p>
-            <ol>
-              <li>A report computed recently on the same server.</li>
-              <li>The profiles on file (the list on the Example reports page).</li>
-              <li>A live read of the public profile. Readers exist for Instagram, YouTube and TikTok; any other platform value is read as Instagram.</li>
-              <li>If nothing answers, a response flagged <code>needsInput</code>. See AD-1.4.</li>
-            </ol>
-            <h3>Query parameters</h3>
-            <div className="table-wrap">
-              <table className="datatable manual-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Required</th>
-                    <th scope="col">Notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td className="mono">handle</td>
-                    <td className="mono">string</td>
-                    <td>Yes</td>
-                    <td>
-                      Handle or profile URL. A leading @ and instagram.com, tiktok.com or youtube.com prefixes are
-                      stripped, then anything except letters, digits, <code>_</code> and <code>.</code>. Lowercased,
-                      at most 64 characters. <code>id</code> is accepted as an alias.
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="mono">platform</td>
-                    <td className="mono">string</td>
-                    <td>No</td>
-                    <td>
-                      One of <code>instagram</code>, <code>youtube</code>, <code>tiktok</code>, <code>x</code>,{' '}
-                      <code>reddit</code>, <code>dating</code>, <code>marketplace</code>, <code>freelance</code>.
-                      Anything else, or nothing, means <code>instagram</code>.
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <div className="manual-entry__specimens">
-            <Specimen code="Fig. 1.2a" method="GET" title="Request">
-              curl <span className="tok-str">&quot;https://isshereal.com/api/audit?handle=nasa&amp;platform=instagram&quot;</span>
-              {'\n'}
-              <span className="tok-com"># A profile on file: answers without a live read</span>
-            </Specimen>
-            <Specimen code="Fig. 1.2b" title="Response, 200" json={GET_RESPONSE} />
-          </div>
-        </div>
-      </section>
-
-      {/* AD-1.3 · POST */}
-      <section id="ad-1-3" className="band band--rule page-grid manual-entry manual-entry--flip" aria-labelledby="ad-1-3-title">
-        <Edge frame="04" label="AD-1.3" />
-        <div className="cols">
-          <div className="manual-entry__text prose">
-            <p className="manual-code">AD-1.3</p>
-            <h2 id="ad-1-3-title">
-              <span className="manual-method">POST</span> /api/audit
-            </h2>
-            <p>
-              Examine a profile from numbers you already have. When <code>followers</code> is above zero the server
-              scores your figures directly and reads nothing from the platform. Without it, POST behaves like GET:
-              profiles on file first, then a live read.
-            </p>
-            <p>
-              One exception: if the handle is on file and you send a follower count that matches the filed one, or
-              none at all, you get the filed report.
-            </p>
-            <h3>Body fields</h3>
-            <div className="table-wrap">
-              <table className="datatable manual-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Field</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td className="mono">handle</td>
-                    <td className="mono">string</td>
-                    <td>Required. Cleaned as in AD-1.2.</td>
-                  </tr>
-                  <tr>
-                    <td className="mono">platform</td>
-                    <td className="mono">string</td>
-                    <td>Optional. Same list and fallback as AD-1.2.</td>
-                  </tr>
-                  <tr>
-                    <td className="mono">followers</td>
-                    <td className="mono">number</td>
-                    <td>Above zero switches to scoring your numbers.</td>
-                  </tr>
-                  <tr>
-                    <td className="mono">following, posts</td>
-                    <td className="mono">number</td>
-                    <td>Optional. Missing values count as 0.</td>
-                  </tr>
-                  <tr>
-                    <td className="mono">likes, comments</td>
-                    <td className="mono">number</td>
-                    <td>Optional, totals for recent posts. With likes present, engagement is measured against the tier baseline.</td>
-                  </tr>
-                  <tr>
-                    <td className="mono">name</td>
-                    <td className="mono">string</td>
-                    <td>Optional. Cut to 100 characters; &lt; &gt; &quot; &apos; &amp; removed.</td>
-                  </tr>
-                  <tr>
-                    <td className="mono">avatarUrl</td>
-                    <td className="mono">string</td>
-                    <td>Optional. Used only if it starts with https://, at most 500 characters.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p className="manual-note">
-              Numbers are clamped to 0 through 100,000,000,000; anything that isn’t a number counts as 0. A body with
-              more than ten top-level fields is refused.
-            </p>
-          </div>
-          <div className="manual-entry__specimens">
-            <Specimen code="Fig. 1.3a" method="POST" title="Request">
-              curl -X POST <span className="tok-str">&quot;https://isshereal.com/api/audit&quot;</span> \{'\n'}
-              {'  '}-H <span className="tok-str">&quot;Content-Type: application/json&quot;</span> \{'\n'}
-              {'  '}-d <span className="tok-str">&apos;{JSON.stringify(POST_BODY)}&apos;</span>
-            </Specimen>
-            <Specimen code="Fig. 1.3b" title="Response, 200" json={POST_RESPONSE} />
-          </div>
-        </div>
-      </section>
-
-      {/* AD-1.4 · Needs input */}
-      <section id="ad-1-4" className="band band--rule page-grid manual-entry" aria-labelledby="ad-1-4-title">
-        <Edge frame="05" label="AD-1.4" />
-        <div className="cols">
-          <div className="manual-entry__text prose">
-            <p className="manual-code">AD-1.4</p>
-            <h2 id="ad-1-4-title">When no numbers come back</h2>
-            <p>
-              Platforms often refuse automated reads. When no source answers, the API still returns{' '}
-              <code>200</code> with <code>success: true</code>, but adds <code>needsInput: true</code> and marks the
-              report <code>needsVerification: true</code>.
-            </p>
-            <p>
-              <strong>Check for those flags before you read anything else.</strong> The report in this response is
-              computed from zero counts, so its score, verdict and percentages are placeholders, not findings. Show
-              your user a request for the real numbers and send them with POST.
-            </p>
-            <p>POST responses in this state also carry a plain-language <code>message</code> you can show as is.</p>
-          </div>
-          <div className="manual-entry__specimens">
-            <Specimen code="Fig. 1.4" title="Response, 200, shortened" json={NEEDS_INPUT_RESPONSE} />
-          </div>
-        </div>
-      </section>
-
-      {/* AD-1.5 · The report object: a full-width data sheet */}
-      <section id="ad-1-5" className="band band--rebate page-grid manual-fields" aria-labelledby="ad-1-5-title">
-        <Edge frame="06" label="AD-1.5" />
-        <div className="sheet manual-fields__sheet">
-          <div className="sheet__head">
-            <h2 id="ad-1-5-title" className="sheet__title">The report object</h2>
-            <span className="sheet__code">AD-1.5 · {REPORT_FIELDS.length} fields</span>
-          </div>
-          <p className="manual-fields__lede">
-            Every successful response carries <code>report</code>. The scoring method behind <code>score</code>,{' '}
-            <code>realPct</code> and <code>fakePct</code> is set out in full on the{' '}
-            <Link href="/about#what-a-score-shows">About</Link> page.
-          </p>
-          <div className="table-wrap">
-            <table className="datatable manual-table manual-table--fields">
-              <thead>
-                <tr>
-                  <th scope="col">Field</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Meaning</th>
-                </tr>
-              </thead>
-              <tbody>
-                {REPORT_FIELDS.map(([field, type, meaning]) => (
-                  <tr key={field}>
-                    <td className="mono">{field}</td>
-                    <td className="mono text-2">{type}</td>
-                    <td>{meaning}</td>
-                  </tr>
+      <section className="dh-section" aria-labelledby="api-title">
+        <div className="dh-wrap">
+          <div className="docs-layout">
+            <nav className="docs-toc" aria-labelledby="api-toc-title">
+              <h2 id="api-toc-title" className="docs-toc__title">
+                On this page
+              </h2>
+              <ol>
+                {CONTENTS.map((c) => (
+                  <li key={c.id}>
+                    <a href={`#${c.id}`}>{c.title}</a>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
+              </ol>
+            </nav>
 
-      {/* AD-1.6 · Errors */}
-      <section id="ad-1-6" className="band page-grid manual-entry" aria-labelledby="ad-1-6-title">
-        <Edge frame="07" label="AD-1.6" />
-        <div className="cols">
-          <div className="manual-entry__text prose">
-            <p className="manual-code">AD-1.6</p>
-            <h2 id="ad-1-6-title">Errors and limits</h2>
-            <p>Errors come back as JSON with a single <code>error</code> string. Internal details are never included.</p>
-            <div className="table-wrap">
-              <table className="datatable manual-table">
-                <thead>
-                  <tr>
-                    <th scope="col" className="num">Status</th>
-                    <th scope="col">When</th>
-                    <th scope="col">error</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td className="num">400</td>
-                    <td>No handle given</td>
-                    <td className="mono">Handle or ID is required (GET), Profile handle is required (POST)</td>
-                  </tr>
-                  <tr>
-                    <td className="num">400</td>
-                    <td>Handle empty after cleaning</td>
-                    <td className="mono">Invalid handle format</td>
-                  </tr>
-                  <tr>
-                    <td className="num">400</td>
-                    <td>POST body over ten fields</td>
-                    <td className="mono">Invalid request body</td>
-                  </tr>
-                  <tr>
-                    <td className="num">414</td>
-                    <td>Full URL longer than 2,048 characters</td>
-                    <td className="mono">Request URI too long</td>
-                  </tr>
-                  <tr>
-                    <td className="num">429</td>
-                    <td>Over 60 requests in a minute from one IP</td>
-                    <td className="mono">Too many requests. Please try again later.</td>
-                  </tr>
-                  <tr>
-                    <td className="num">500</td>
-                    <td>Unreadable POST body or a server fault</td>
-                    <td className="mono">An internal error occurred. Please try again.</td>
-                  </tr>
-                </tbody>
-              </table>
+            <div className="docs-main">
+              {/* Quick start */}
+              <section id="quick-start" className="dh-panel" aria-labelledby="quick-start-title">
+                <div className="dh-panel__head">
+                  <h2 id="quick-start-title" className="dh-panel__title">
+                    Quick start
+                  </h2>
+                </div>
+                <div className="dh-panel__body">
+                  <Code label="Request">{GET_CURL}</Code>
+                  <dl className="dh-kv docs-kv">
+                    <div>
+                      <dt>Base URL</dt>
+                      <dd>
+                        <code>https://isshereal.com</code>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Endpoint</dt>
+                      <dd>
+                        <code>/api/audit</code>, GET and POST
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Format</dt>
+                      <dd>JSON, UTF-8</dd>
+                    </div>
+                    <div>
+                      <dt>Keys</dt>
+                      <dd>None. Every call is anonymous.</dd>
+                    </div>
+                    <div>
+                      <dt>Rate</dt>
+                      <dd>60 requests a minute per IP address</dd>
+                    </div>
+                    <div>
+                      <dt>Status</dt>
+                      <dd>Beta. Fields may be added; none will be renamed without notice here.</dd>
+                    </div>
+                  </dl>
+                </div>
+              </section>
+
+              {/* Before you call */}
+              <section id="before-you-call" className="dh-panel" aria-labelledby="before-you-call-title">
+                <div className="dh-panel__head">
+                  <h2 id="before-you-call-title" className="dh-panel__title">
+                    Before you call
+                  </h2>
+                </div>
+                <div className="dh-panel__body">
+                  <div className="dh-prose docs-prose docs-panel-text">
+                    <p>
+                      Call the API from a server, not from a browser on another site. Requests from other origins
+                      don’t get a cross-origin allowance, so a browser will refuse to hand you the response. A
+                      server, a script or a terminal works.
+                    </p>
+                    <p>
+                      There are no keys and no accounts. Requests are counted against the IP address they arrive
+                      from, at 60 a minute. The count is kept in server memory, so treat 60 as a ceiling rather than
+                      a promise.
+                    </p>
+                    <p>
+                      Successful responses are cacheable for a day (<code>s-maxage=86400</code>). Two calls for the
+                      same handle within that window can return the same report, timestamp included.
+                    </p>
+                  </div>
+                  <p className="dh-callout" data-tone="info">
+                    <strong>A score is evidence about an audience, not a verdict on a person.</strong> If you show
+                    these numbers to anyone, show them that sentence too.
+                  </p>
+                  <Code label="Response headers, 200">{HEADERS_200}</Code>
+                </div>
+              </section>
+
+              {/* GET */}
+              <section id="get-audit" className="dh-panel" aria-labelledby="get-audit-title">
+                <div className="dh-panel__head">
+                  <h2 id="get-audit-title" className="dh-panel__title docs-endpoint">
+                    <span className="dh-method" data-method="GET">
+                      GET
+                    </span>
+                    <code>/api/audit</code>
+                  </h2>
+                </div>
+                <div className="dh-panel__body">
+                  <div className="dh-prose docs-prose docs-panel-text">
+                    <p>
+                      Check a profile by handle. The server works through these sources in order and stops at the
+                      first that answers:
+                    </p>
+                    <ol>
+                      <li>A report computed recently on the same server.</li>
+                      <li>The saved profiles (the list on the Example reports page).</li>
+                      <li>
+                        A live read of the public profile. Readers exist for Instagram, YouTube and TikTok; any
+                        other platform value is read as Instagram.
+                      </li>
+                      <li>
+                        If nothing answers, a response flagged <code>needsInput</code>. See{' '}
+                        <a href="#needs-input">When no numbers come back</a>.
+                      </li>
+                    </ol>
+                  </div>
+
+                  <h3>Query parameters</h3>
+                  <TableWrap label="GET query parameters">
+                    <thead>
+                      <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Required</th>
+                        <th scope="col">Notes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <code>handle</code>
+                        </td>
+                        <td>string</td>
+                        <td>Yes</td>
+                        <td>
+                          Handle or profile URL. A leading @ and instagram.com, tiktok.com or youtube.com prefixes
+                          are stripped, then anything except letters, digits, <code>_</code> and <code>.</code>.
+                          Lowercased, at most 64 characters. <code>id</code> is accepted as an alias.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <code>platform</code>
+                        </td>
+                        <td>string</td>
+                        <td>No</td>
+                        <td>
+                          One of <code>instagram</code>, <code>youtube</code>, <code>tiktok</code>, <code>x</code>,{' '}
+                          <code>reddit</code>, <code>dating</code>, <code>marketplace</code>, <code>freelance</code>.
+                          Anything else, or nothing, means <code>instagram</code>.
+                        </td>
+                      </tr>
+                    </tbody>
+                  </TableWrap>
+
+                  <Code label="Request">{GET_CURL}</Code>
+                  <Code label="Response, 200">{JSON.stringify(GET_RESPONSE, null, 2)}</Code>
+                </div>
+              </section>
+
+              {/* POST */}
+              <section id="post-audit" className="dh-panel" aria-labelledby="post-audit-title">
+                <div className="dh-panel__head">
+                  <h2 id="post-audit-title" className="dh-panel__title docs-endpoint">
+                    <span className="dh-method" data-method="POST">
+                      POST
+                    </span>
+                    <code>/api/audit</code>
+                  </h2>
+                </div>
+                <div className="dh-panel__body">
+                  <div className="dh-prose docs-prose docs-panel-text">
+                    <p>
+                      Check a profile from numbers you already have. When <code>followers</code> is above zero the
+                      server scores your figures directly and reads nothing from the platform. Without it, POST
+                      behaves like GET: saved profiles first, then a live read.
+                    </p>
+                    <p>
+                      One exception: if the handle is a saved profile and you send a follower count that matches
+                      the saved one, or none at all, you get the saved report.
+                    </p>
+                  </div>
+
+                  <h3>Body fields</h3>
+                  <TableWrap label="POST body fields">
+                    <thead>
+                      <tr>
+                        <th scope="col">Field</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Notes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <code>handle</code>
+                        </td>
+                        <td>string</td>
+                        <td>Required. Cleaned the same way as the GET parameter.</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <code>platform</code>
+                        </td>
+                        <td>string</td>
+                        <td>Optional. Same list and fallback as the GET parameter.</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <code>followers</code>
+                        </td>
+                        <td>number</td>
+                        <td>Above zero switches to scoring your numbers.</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <code>following</code>, <code>posts</code>
+                        </td>
+                        <td>number</td>
+                        <td>Optional. Missing values count as 0.</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <code>likes</code>, <code>comments</code>
+                        </td>
+                        <td>number</td>
+                        <td>
+                          Optional, totals for recent posts. With likes present, engagement is measured against the
+                          tier baseline.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <code>name</code>
+                        </td>
+                        <td>string</td>
+                        <td>Optional. Cut to 100 characters; &lt; &gt; &quot; &apos; &amp; removed.</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <code>avatarUrl</code>
+                        </td>
+                        <td>string</td>
+                        <td>Optional. Used only if it starts with https://, at most 500 characters.</td>
+                      </tr>
+                    </tbody>
+                  </TableWrap>
+                  <p className="dh-callout">
+                    Numbers are clamped to 0 through 100,000,000,000; anything that isn’t a number counts as 0. A
+                    body with more than ten top-level fields is refused.
+                  </p>
+
+                  <Code label="Request">{POST_CURL}</Code>
+                  <Code label="Response, 200">{JSON.stringify(POST_RESPONSE, null, 2)}</Code>
+                </div>
+              </section>
+
+              {/* Needs input */}
+              <section id="needs-input" className="dh-panel" aria-labelledby="needs-input-title">
+                <div className="dh-panel__head">
+                  <h2 id="needs-input-title" className="dh-panel__title">
+                    When no numbers come back
+                  </h2>
+                </div>
+                <div className="dh-panel__body">
+                  <div className="dh-prose docs-prose docs-panel-text">
+                    <p>
+                      Platforms often refuse automated reads. When no source answers, the API still returns{' '}
+                      <code>200</code> with <code>success: true</code>, but adds <code>needsInput: true</code> and
+                      marks the report <code>needsVerification: true</code>.
+                    </p>
+                    <p>
+                      <strong>Check for those flags before you read anything else.</strong> The report in this
+                      response is computed from zero counts, so its score, verdict and percentages are
+                      placeholders, not findings. Show your user a request for the real numbers and send them with
+                      POST.
+                    </p>
+                    <p>
+                      POST responses in this state also carry a plain-language <code>message</code> you can show as
+                      is.
+                    </p>
+                  </div>
+                  <Code label="Response, 200, shortened">{JSON.stringify(NEEDS_INPUT_RESPONSE, null, 2)}</Code>
+                </div>
+              </section>
+
+              {/* The report object */}
+              <section id="report-object" className="dh-panel" aria-labelledby="report-object-title">
+                <div className="dh-panel__head">
+                  <h2 id="report-object-title" className="dh-panel__title">
+                    The report object
+                  </h2>
+                  <span className="dh-tag">{REPORT_FIELDS.length} fields</span>
+                </div>
+                <div className="dh-panel__body">
+                  <div className="dh-prose docs-prose docs-panel-text">
+                    <p>
+                      Every successful response carries <code>report</code>. The scoring method behind{' '}
+                      <code>score</code>, <code>realPct</code> and <code>fakePct</code> is set out in full on the{' '}
+                      <Link href="/about#what-a-score-shows">About</Link> page.
+                    </p>
+                  </div>
+                  <TableWrap label="Report object fields">
+                    <thead>
+                      <tr>
+                        <th scope="col">Field</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Meaning</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {REPORT_FIELDS.map(([field, type, meaning]) => (
+                        <tr key={field}>
+                          <td>
+                            <code>{field}</code>
+                          </td>
+                          <td className="docs-nowrap">{type}</td>
+                          <td>{meaning}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </TableWrap>
+                </div>
+              </section>
+
+              {/* Errors */}
+              <section id="errors" className="dh-panel" aria-labelledby="errors-title">
+                <div className="dh-panel__head">
+                  <h2 id="errors-title" className="dh-panel__title">
+                    Errors and rate limits
+                  </h2>
+                </div>
+                <div className="dh-panel__body">
+                  <div className="dh-prose docs-prose docs-panel-text">
+                    <p>
+                      Errors come back as JSON with a single <code>error</code> string. Internal details are never
+                      included.
+                    </p>
+                  </div>
+                  <TableWrap label="Error responses">
+                    <thead>
+                      <tr>
+                        <th scope="col">Status</th>
+                        <th scope="col">When</th>
+                        <th scope="col">
+                          The <code>error</code> string
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>400</td>
+                        <td>No handle given</td>
+                        <td>
+                          <code>Handle or ID is required</code> (GET), <code>Profile handle is required</code> (POST)
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>400</td>
+                        <td>Handle empty after cleaning</td>
+                        <td>
+                          <code>Invalid handle format</code>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>400</td>
+                        <td>POST body over ten fields</td>
+                        <td>
+                          <code>Invalid request body</code>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>414</td>
+                        <td>Full URL longer than 2,048 characters</td>
+                        <td>
+                          <code>Request URI too long</code>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>429</td>
+                        <td>Over 60 requests in a minute from one IP</td>
+                        <td>
+                          <code>Too many requests. Please try again later.</code>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>500</td>
+                        <td>Unreadable POST body or a server fault</td>
+                        <td>
+                          <code>An internal error occurred. Please try again.</code>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </TableWrap>
+                  <div className="dh-prose docs-prose docs-panel-text">
+                    <p>
+                      After a <code>429</code>, wait for the number of seconds in <code>Retry-After</code> (always
+                      60) before calling again. The limit covers every <code>/api/</code> path, not only this one.
+                    </p>
+                  </div>
+                  <Code label="Response, 429">{RESPONSE_429}</Code>
+                </div>
+              </section>
+
+              {/* Keys and higher limits */}
+              <section id="higher-limits" className="dh-panel" aria-labelledby="higher-limits-title">
+                <div className="dh-panel__head">
+                  <h2 id="higher-limits-title" className="dh-panel__title">
+                    Keys and higher limits
+                  </h2>
+                </div>
+                <div className="dh-panel__body">
+                  <div className="dh-prose docs-prose docs-panel-text">
+                    <p>
+                      <strong>No keys yet. No paid tier.</strong> There is no key system and nothing to buy today.
+                      If 60 requests a minute is not enough for what you are building, tell us what it is and
+                      roughly how many profiles a day you need.
+                    </p>
+                  </div>
+                  <div>
+                    <Link href="/contact" className="dh-btn dh-btn--primary">
+                      Contact us
+                    </Link>
+                  </div>
+                </div>
+              </section>
             </div>
-            <p>
-              After a <code>429</code>, wait for the number of seconds in <code>Retry-After</code> (always 60) before
-              calling again. The limit covers every <code>/api/</code> path, not only this one.
-            </p>
-          </div>
-          <div className="manual-entry__specimens">
-            <Specimen code="Fig. 1.6" title="Response, 429">
-              <span className="tok-key">Retry-After</span>: <span className="tok-num">60</span>
-              {'\n\n'}
-              {'{'}
-              {'\n  '}
-              <span className="tok-key">&quot;error&quot;</span>:{' '}
-              <span className="tok-str">&quot;Too many requests. Please try again later.&quot;</span>
-              {'\n}'}
-            </Specimen>
           </div>
         </div>
       </section>
-
-      {/* AD-1.7 · Keys */}
-      <section id="ad-1-7" className="band band--contact band--rule page-grid manual-close" aria-labelledby="ad-1-7-title">
-        <Edge frame="08" label="AD-1.7" />
-        <div className="cols">
-          <p className="manual-close__code manual-code">AD-1.7</p>
-          <h2 id="ad-1-7-title" className="manual-close__title display-m">
-            No keys yet. <span className="text-2">No paid tier.</span>
-          </h2>
-          <div className="manual-close__body">
-            <p>
-              There is no key system and nothing to buy today. If 60 requests a minute is not enough for what you
-              are building, tell us what it is and roughly how many profiles a day you need.
-            </p>
-            <Link href="/contact" className="btn btn--safe">
-              Contact us
-              <Glyph name="arrow-right" size={16} />
-            </Link>
-          </div>
-        </div>
-      </section>
-    </article>
+    </>
   );
 }

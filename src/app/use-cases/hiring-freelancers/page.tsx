@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import React from 'react';
 import Link from 'next/link';
-import { CaseFile } from '@/components/cases/CaseFile';
+import { UseCasePage } from '@/components/cases/UseCasePage';
 
 const DESCRIPTION =
-  'How to check a freelancer’s public history before you hand over the keys: borrowed portfolios, traded reviews, proxy interviews, and how to onboard safely.';
+  'How to check a freelancer’s public history before you give them access: copied portfolios, traded reviews, proxy interviews, and how to onboard safely.';
 
 export const metadata: Metadata = {
   title: 'Hiring freelancers',
@@ -20,57 +20,26 @@ export const metadata: Metadata = {
 
 export default function HiringFreelancersPage() {
   return (
-    <CaseFile
-      code="FL"
+    <UseCasePage
       slug="hiring-freelancers"
-      crumb="Hiring freelancers"
-      glyph="freelance"
-      opening={{
-        title: (
-          <>
-            Is the freelancer you interviewed the one <span className="safe">doing the work?</span>
-          </>
-        ),
-        lede: (
-          <>
-            <p>
-              Usually. Most freelancers are exactly who their profile says, and many are better than their profile
-              admits.
-            </p>
-            <p>
-              The trouble cases are specific: a borrowed portfolio, a batch of traded reviews, a polished interviewer who
-              passes your job to someone you never met. Each leaves marks in the public record. Check them before you
-              hand over the keys.
-            </p>
-          </>
-        ),
-        aside: (
-          <div className="case-ticket">
-            <p className="case-ticket__head label">
-              <span>Job ticket</span>
-              <span className="tabular">FL-0071</span>
-            </p>
-            <dl className="specs">
-              <dt>Candidate</dt>
-              <dd className="tabular">pixel_pro_dev</dd>
-              <dt>Platform</dt>
-              <dd>Fiverr / Upwork</dd>
-              <dt>Result</dt>
-              <dd>Partly real</dd>
-              <dt>Next step</dt>
-              <dd>Paid trial, live call</dd>
-            </dl>
-          </div>
-        ),
+      name="Hiring freelancers"
+      head={{
+        title: 'Is the freelancer you interviewed the one doing the work?',
+        lede: 'Usually. Most freelancers are exactly who their profile says, and many are better than their profile admits.',
+        intro:
+          'The trouble cases are specific: a copied portfolio, a batch of traded reviews, a polished interviewer who passes your job to someone you never met. Each leaves marks in the public record. Check them before you give anyone access.',
+        keyPoints: {
+          title: 'The example below, in short',
+          items: [
+            { title: 'Candidate', text: 'pixel_pro_dev on Fiverr / Upwork' },
+            { title: 'Result', text: 'Partly real' },
+            { title: 'Next step', text: 'Paid trial, live call' },
+          ],
+        },
       }}
       example={{
         reportId: 'pixelpro',
-        kicker: 'Worked example · FL-0071 · fictional',
-        title: (
-          <>
-            Pixel Pro is real, <span className="amber">mostly.</span>
-          </>
-        ),
+        title: 'Worked example: Pixel Pro scored partly real',
         body: (
           <>
             <p>
@@ -83,23 +52,18 @@ export default function HiringFreelancersPage() {
             </p>
           </>
         ),
-        alt: 'Profile photo for “Pixel Pro Dev”: a man in thick-rimmed glasses in front of monitors full of code',
-        ghostNotes: [
+        fakeNotes: [
           'Twelve reviews arrived inside one day. That pattern shows up when freelancers buy small orders from each other to swap reviews. It inflates the count. It doesn’t prove the work is bad.',
           'Some portfolio links lead to public templates. Plenty of good developers start from one. Ask which parts they wrote and have them walk you through a decision they made.',
         ],
-        developedNotes: [
+        realNotes: [
           'The platform checked an ID document. That ties the account to a real person, though not necessarily to the person on your call.',
           'Forty orders spread over eighteen months is what a working freelancer looks like. Slow, steady history is the hardest thing to fake.',
-          'Platforms award this badge on delivery and dispute records. It is earned over time rather than bought.',
+          'Platforms award this badge on delivery and dispute records. It is earned over time, not bought.',
         ],
       }}
       flags={{
-        title: (
-          <>
-            Seven <span className="ghost">red flags</span>
-          </>
-        ),
+        title: 'Seven red flags',
         lede: (
           <p>
             None of these is a reason to reject someone outright. Each one has a simple test you can run in the interview
@@ -134,7 +98,7 @@ export default function HiringFreelancersPage() {
           {
             flag: 'Reviews bunched into a day or two, all five stars, all short.',
             action:
-              'Read the oldest reviews rather than the newest. If the platform allows it, message one past client.',
+              'Read the oldest reviews first, not the newest. If the platform allows it, message one past client.',
           },
           {
             flag: 'Asks for production access, credentials or admin rights before any work is done.',
@@ -142,8 +106,7 @@ export default function HiringFreelancersPage() {
               'Start with a paid trial on a separate branch and the least access the task needs. Rotate anything you shared when the contract ends.',
           },
         ],
-        memo: {
-          re: 'Onboarding a contractor',
+        checklist: {
           title: 'The first week',
           steps: [
             'Begin with a small paid trial task with a clear finish line.',
@@ -152,10 +115,9 @@ export default function HiringFreelancersPage() {
             'Put ownership of the work in writing before the first commit.',
             'Keep keys and credentials out of the repository, and rotate them when the contract ends.',
           ],
-          sign: 'Filed under FL · keep for reference',
         },
       }}
-      intake={{
+      check={{
         title: 'Check the candidate',
         lede: (
           <p>

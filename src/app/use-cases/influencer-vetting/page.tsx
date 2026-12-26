@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import React from 'react';
 import Link from 'next/link';
-import { CaseFile } from '@/components/cases/CaseFile';
-import { GhostCost } from '@/components/cases/GhostCost';
-import { Reading } from '@/components/darkroom/Reading';
+import { UseCasePage } from '@/components/cases/UseCasePage';
+import { FakeFollowerCost } from '@/components/cases/FakeFollowerCost';
 
 const DESCRIPTION =
   'How to see how much of a creator’s audience is real before you pay for a sponsorship: follower bursts, engagement pods, view gaps, and what to ask for.';
@@ -22,53 +21,28 @@ export const metadata: Metadata = {
 
 export default function InfluencerVettingPage() {
   return (
-    <CaseFile
-      code="IV"
+    <UseCasePage
       slug="influencer-vetting"
-      crumb="Influencer vetting"
-      glyph="social"
-      opening={{
-        title: (
-          <>
-            Is the audience you’re paying for <span className="safe">real?</span>
-          </>
-        ),
-        lede: (
-          <>
-            <p>
-              A sponsorship buys the attention of real people. Some audiences are padded with bought followers, bots and
-              engagement pods, and the follower count looks the same either way.
-            </p>
-            <p>
-              The report shows how much of an audience is real. Look before you send the brief, and price the deal on the
-              part that is real.
-            </p>
-          </>
-        ),
-        aside: (
-          <div className="case-dial">
-            <Reading
-              value={67}
-              label="Fake · example"
-              tone="ghost"
-              size="l"
-              note="Of a 480,000-follower audience, about 158,000 look real. The rest look fake."
-            />
-          </div>
-        ),
+      name="Influencer vetting"
+      head={{
+        title: 'Is the audience you’re paying for real?',
+        lede: 'A sponsorship buys the attention of real people. Some audiences are padded with bought followers, bots and engagement pods, and the follower count looks the same either way.',
+        intro:
+          'The report shows how much of an audience is real. Look before you send the brief, and price the deal on the part that is real.',
+        callout:
+          'Example: 67% fake. Of a 480,000-follower audience, about 158,000 look real. The rest look fake.',
       }}
       example={{
         reportId: 'lucamodels',
-        kicker: 'Worked example · IV-0031 · fictional',
-        title: (
-          <>
-            Luca scored <span className="ghost">two-thirds fake.</span>
-          </>
-        ),
+        title: 'Worked example: Luca scored two-thirds fake',
+        realLabel: 'Real followers',
+        fakeLabel: 'Fake followers',
+        scoreLabel: 'Audience score',
+        showEngagement: true,
         body: (
           <>
             <p>
-              Luca is fictional, but the shape is common: years of genuine work, good photographs, and a recent burst of
+              Luca is fictional, but the pattern is common: years of genuine work, good photos, and a recent burst of
               followers that look fake.
             </p>
             <p>
@@ -77,23 +51,19 @@ export default function InfluencerVettingPage() {
             </p>
           </>
         ),
-        alt: 'Profile photo for “Luca”: a young man in an olive jacket, backlit by a low evening sun',
-        ghostNotes: [
+        fakeNotes: [
           'Likes and comments per post measured 0.42%, far lower than accounts this size usually see. Fake followers don’t like anything, so a padded audience drags the rate down.',
           'About 180,000 followers arrived within 48 hours, mostly accounts with no posts of their own. Audiences don’t grow like that without a viral post to explain it, and there wasn’t one.',
           'The same few emoji, a few minutes after each post. Pods trade comments to game the feed. The accounts are real; the audience isn’t.',
         ],
-        developedNotes: [
+        realNotes: [
           'Three years of steady posting is real work, and it shows.',
-          'The photographs are good and consistent. The quality of the work isn’t in question here. The audience is.',
+          'The photos are good and consistent. The quality of the work isn’t in question here. The audience is.',
         ],
       }}
       flags={{
-        title: (
-          <>
-            Six signs of a <span className="ghost">fake audience</span>
-          </>
-        ),
+        title: 'Six signs of a fake audience',
+        flagLabel: 'Sign',
         lede: (
           <p>
             Big accounts attract some bots without trying, so a few fake followers are normal. What matters is the size of the
@@ -112,7 +82,7 @@ export default function InfluencerVettingPage() {
           },
           {
             flag: 'Views far below follower count: half a million followers, two thousand views a reel.',
-            action: 'Pay on views or results rather than followers. Ask for average reach over the last thirty days.',
+            action: 'Pay on views or results, not followers. Ask for average reach over the last thirty days.',
           },
           {
             flag: 'Followers who themselves follow thousands of accounts and post nothing.',
@@ -128,21 +98,19 @@ export default function InfluencerVettingPage() {
             action: 'Make it part of the brief. Creators with real audiences usually share without fuss.',
           },
         ],
-        memo: {
-          re: 'Before the contract',
+        checklist: {
           title: 'Before you sign',
           steps: [
             'Ask for insights screenshots: reach, audience countries, follower growth, with dates.',
-            'Price on views, clicks or sales where you can, rather than on follower count.',
+            'Price on views, clicks or sales where you can, not on follower count.',
             'Start with one paid post before a long series.',
             'Write the deliverables, dates and usage rights into the agreement.',
             'Re-check the account before the second payment. Audiences change.',
           ],
-          sign: 'Filed under IV · keep for reference',
         },
       }}
-      extra={<GhostCost slug="influencer-vetting" />}
-      intake={{
+      extra={<FakeFollowerCost slug="influencer-vetting" />}
+      check={{
         title: 'Check a creator',
         lede: (
           <p>
@@ -158,9 +126,9 @@ export default function InfluencerVettingPage() {
         title: 'Fake followers aren’t always bought',
         body: (
           <p>
-            A fake follower is one with no posts, no activity, no sign of a person watching. Some are
-            bought. Some are bots that follow large accounts on their own. Some are real people who stopped opening the
-            app years ago. The report shows how much of the audience is real, not how the rest got in.
+            A fake follower is one with no posts, no activity, no sign of a person watching. Some are bought. Some are
+            bots that follow large accounts on their own. Some are real people who stopped opening the app years ago. The
+            report shows how much of the audience is real, not how the rest got in.
           </p>
         ),
         questions: [
@@ -178,7 +146,7 @@ export default function InfluencerVettingPage() {
             a: (
               <p>
                 Some, always. Every large account picks up drifting bots and abandoned profiles. Compare creators of a
-                similar size in the same niche, rather than holding anyone to zero.
+                similar size in the same niche, and don’t hold anyone to zero.
               </p>
             ),
           },

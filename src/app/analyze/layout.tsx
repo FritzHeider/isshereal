@@ -3,10 +3,10 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Check a profile',
   description:
-    'Paste any Instagram, TikTok, YouTube, dating, marketplace or freelance profile. We pull the public numbers and estimate how much of the audience is real: genuine followers count, bought ones stay as ghosts.',
+    'Paste any Instagram, TikTok, YouTube, dating, marketplace or freelance profile. We read the public numbers and estimate how many of the followers are real and how many are fake. Free, no sign-up.',
   openGraph: {
     title: 'Check a profile · isshereal.com',
-    description: 'Paste a profile and see how much of its audience is real.',
+    description: 'Paste a profile and see how many of its followers are real.',
     url: 'https://isshereal.com/analyze',
   },
 };

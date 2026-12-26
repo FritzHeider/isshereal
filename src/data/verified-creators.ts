@@ -1122,75 +1122,63 @@ export const VERIFIED_CREATORS: Record<string, VerifiedCreator> = {
   },
 };
 
-export function getVerifiedCreator(cleanHandle: string): VerifiedCreator | null {
+const ALIASES: Record<string, string> = {
+  fritz: 'fritzthatcat',
+  fritz_that_cat: 'fritzthatcat',
+  fritzthecat: 'fritzthatcat',
+  fritzheider: 'fritzthatcat',
+  fritz_heider: 'fritzthatcat',
+  ronaldo: 'cristiano',
+  cr7: 'cristiano',
+  messi: 'leomessi',
+  selena: 'selenagomez',
+  taylor: 'taylorswift',
+  dwayne: 'therock',
+  nationalgeographic: 'natgeo',
+  'khaby.lame': 'khaby',
+  khabylame: 'khaby',
+  charli: 'charlidamelio',
+  luca: 'lucamodels',
+  'dance.maya': 'maya',
+  dancemaya: 'maya',
+  kylie: 'kyliejenner',
+  kim: 'kimkardashian',
+  kendall: 'kendalljenner',
+  khloe: 'khloekardashian',
+  billie: 'billieeilish',
+  champagnepapi: 'drake',
+  ariana: 'arianagrande',
+  bieber: 'justinbieber',
+  badbunny: 'badbunnypr',
+  kohli: 'viratkohli',
+  virat: 'viratkohli',
+  neymar: 'neymarjr',
+  alix: 'alixearle',
+  speed: 'ishowspeed',
+  kai: 'kaicenat',
+  emma: 'emmachamberlain',
+  addison: 'addisonre',
+  logan: 'loganpaul',
+  jake: 'jakepaul',
+  marquesbrownlee: 'mkbhd',
+  lex: 'lexfridman',
+  voguemagazine: 'vogue',
+  bilzerian: 'danbilzerian',
+};
+
+export function getVerifiedCreator(cleanHandle: string, platform?: string): VerifiedCreator | null {
   const norm = cleanHandle.replace(/^@/, '').toLowerCase().trim();
-  // Direct match
-  if (VERIFIED_CREATORS[norm]) return VERIFIED_CREATORS[norm];
-  
-  // Brand & creator lookups
-  if (
-    norm === 'fritzthatcat' ||
-    norm === 'fritz' ||
-    norm === 'fritz_that_cat' ||
-    norm === 'fritzthecat' ||
-    norm === 'fritzheider' ||
-    norm === 'fritz_heider' ||
-    norm.includes('fritzthatcat') ||
-    norm.includes('fritz_that_cat')
-  ) {
-    return VERIFIED_CREATORS.fritzthatcat;
+  if (!norm) return null;
+
+  const key = VERIFIED_CREATORS[norm] ? norm : ALIASES[norm];
+  if (!key) return null;
+
+  const creator = VERIFIED_CREATORS[key];
+  if (!creator) return null;
+
+  if (platform && creator.platform.toLowerCase() !== platform.toLowerCase().trim()) {
+    return null;
   }
-  if (norm === 'nike' || norm.includes('nike')) return VERIFIED_CREATORS.nike;
-  if (norm === 'nasa' || norm.includes('nasa')) return VERIFIED_CREATORS.nasa;
-  if (norm === 'mrbeast' || norm.includes('mrbeast')) return VERIFIED_CREATORS.mrbeast;
-  if (norm === 'ronaldo' || norm === 'cr7' || norm.includes('cristiano')) return VERIFIED_CREATORS.cristiano;
-  if (norm === 'messi' || norm.includes('messi') || norm.includes('leomessi')) return VERIFIED_CREATORS.leomessi;
-  if (norm.includes('selena')) return VERIFIED_CREATORS.selenagomez;
-  if (norm === 'apple' || norm.includes('apple')) return VERIFIED_CREATORS.apple;
-  if (norm === 'google' || norm.includes('google')) return VERIFIED_CREATORS.google;
-  if (norm.includes('taylorswift') || norm === 'taylor') return VERIFIED_CREATORS.taylorswift;
-  if (norm.includes('therock') || norm.includes('dwayne')) return VERIFIED_CREATORS.therock;
-  if (norm.includes('natgeo') || norm.includes('nationalgeographic')) return VERIFIED_CREATORS.natgeo;
-  if (norm.includes('khaby')) return VERIFIED_CREATORS.khaby;
-  if (norm.includes('charli')) return VERIFIED_CREATORS.charlidamelio;
-  if (norm === 'luca' || norm.includes('lucamodels')) return VERIFIED_CREATORS.lucamodels;
-  if (norm === 'maya' || norm.includes('dance.maya')) return VERIFIED_CREATORS.maya;
 
-  // Additional popular creators & brands
-  if (norm === 'figma' || norm.includes('figma')) return VERIFIED_CREATORS.figma;
-  if (norm === 'zendaya' || norm.includes('zendaya')) return VERIFIED_CREATORS.zendaya;
-  if (norm === 'kylie' || norm.includes('kyliejenner') || norm.includes('kylie')) return VERIFIED_CREATORS.kyliejenner;
-  if (norm === 'kim' || norm.includes('kimkardashian')) return VERIFIED_CREATORS.kimkardashian;
-  if (norm === 'kendall' || norm.includes('kendalljenner')) return VERIFIED_CREATORS.kendalljenner;
-  if (norm === 'khloe' || norm.includes('khloekardashian')) return VERIFIED_CREATORS.khloekardashian;
-  if (norm === 'billie' || norm.includes('billieeilish')) return VERIFIED_CREATORS.billieeilish;
-  if (norm === 'drake' || norm.includes('champagnepapi')) return VERIFIED_CREATORS.drake;
-  if (norm === 'ariana' || norm.includes('arianagrande')) return VERIFIED_CREATORS.arianagrande;
-  if (norm === 'dua' || norm.includes('dualipa')) return VERIFIED_CREATORS.dualipa;
-  if (norm === 'bieber' || norm.includes('justinbieber')) return VERIFIED_CREATORS.justinbieber;
-  if (norm === 'beyonce' || norm.includes('beyonce')) return VERIFIED_CREATORS.beyonce;
-  if (norm === 'badbunny' || norm.includes('badbunnypr')) return VERIFIED_CREATORS.badbunnypr;
-  if (norm.includes('kohli') || norm.includes('virat')) return VERIFIED_CREATORS.viratkohli;
-  if (norm.includes('neymar')) return VERIFIED_CREATORS.neymarjr;
-  if (norm === 'alix' || norm.includes('alixearle')) return VERIFIED_CREATORS.alixearle;
-  if (norm === 'speed' || norm.includes('ishowspeed')) return VERIFIED_CREATORS.ishowspeed;
-  if (norm === 'kai' || norm.includes('kaicenat')) return VERIFIED_CREATORS.kaicenat;
-  if (norm === 'emma' || norm.includes('emmachamberlain')) return VERIFIED_CREATORS.emmachamberlain;
-  if (norm === 'addison' || norm.includes('addisonre')) return VERIFIED_CREATORS.addisonre;
-  if (norm === 'logan' || norm.includes('loganpaul')) return VERIFIED_CREATORS.loganpaul;
-  if (norm === 'jake' || norm.includes('jakepaul')) return VERIFIED_CREATORS.jakepaul;
-  if (norm === 'mkbhd' || norm.includes('marquesbrownlee')) return VERIFIED_CREATORS.mkbhd;
-  if (norm === 'veritasium' || norm.includes('veritasium')) return VERIFIED_CREATORS.veritasium;
-  if (norm === 'lex' || norm.includes('lexfridman')) return VERIFIED_CREATORS.lexfridman;
-  if (norm === 'pewdiepie' || norm.includes('pewdiepie')) return VERIFIED_CREATORS.pewdiepie;
-  if (norm === 'microsoft' || norm.includes('microsoft')) return VERIFIED_CREATORS.microsoft;
-  if (norm === 'tesla' || norm.includes('tesla')) return VERIFIED_CREATORS.tesla;
-  if (norm === 'netflix' || norm.includes('netflix')) return VERIFIED_CREATORS.netflix;
-  if (norm === 'spotify' || norm.includes('spotify')) return VERIFIED_CREATORS.spotify;
-  if (norm === 'nba' || norm.includes('nba')) return VERIFIED_CREATORS.nba;
-  if (norm === 'nfl' || norm.includes('nfl')) return VERIFIED_CREATORS.nfl;
-  if (norm === 'vogue' || norm.includes('voguemagazine')) return VERIFIED_CREATORS.vogue;
-  if (norm.includes('bilzerian')) return VERIFIED_CREATORS.danbilzerian;
-
-  return null;
+  return creator;
 }

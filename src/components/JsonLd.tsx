@@ -58,7 +58,7 @@ export function FaqJsonLd({ items }: { items: { q: string; a: string }[] }) {
 
 export function ReportPageJsonLd({ handle, score, verdict }: { handle: string; score: number; verdict: string }) {
   // Sanitize user-controlled inputs
-  const safeHandle = handle.replace(/[^a-zA-Z0-9_.]/g, '').slice(0, 64);
+  const safeHandle = handle.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 64);
   const safeVerdict = verdict.replace(/[<>"'&]/g, '').slice(0, 200);
   const safeScore = Math.max(0, Math.min(100, Math.round(score)));
 
@@ -69,7 +69,7 @@ export function ReportPageJsonLd({ handle, score, verdict }: { handle: string; s
       '@type': 'Person',
       identifier: safeHandle,
       name: safeHandle,
-      description: `Authenticity audit report for @${safeHandle}. Score: ${safeScore}/100. Verdict: ${safeVerdict}.`,
+      description: `Fake follower report for @${safeHandle}. Score: ${safeScore}/100. Verdict: ${safeVerdict}.`,
     },
   };
 

@@ -95,7 +95,7 @@ export function readSleeve(input: string): SleeveReading {
     let note = 'Specific enough to be found by people looking for it.';
     if (spamSignals.length) {
       cls = 'ghost';
-      note = 'Asks for follows or likes in trade. Audiences built this way rarely come through.';
+      note = 'Asks for follows or likes in trade. Audiences built this way rarely engage.';
     } else if (broken) {
       cls = 'broken';
       note = links

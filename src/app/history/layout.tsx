@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 const DESCRIPTION =
-  'Your past checks: every check you run on isshereal is filed here, in this browser only, with its date and real-follower share.';
+  'Your past checks: every check you run on isshereal.com is saved here, in this browser only, with its date and its share of real and fake followers.';
 
 export const metadata: Metadata = {
   title: 'Your past checks',

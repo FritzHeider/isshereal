@@ -3,32 +3,34 @@ import {
   scrapeInstagramProfile,
   scrapeYouTubeProfile,
   scrapeTikTokProfile,
+  scrapeXProfile,
+  scrapeRedditProfile,
+  scrapeBlueskyProfile,
   calculateProfileScore,
+  type ScrapedProfile,
 } from '@/lib/audit-engine';
-import { saveAuditToStore, getAuditFromStore } from '@/lib/audit-store';
+import { saveAuditToEdgeCache, getAuditFromEdgeCache } from '@/lib/audit-store';
 import { getVerifiedCreator } from '@/data/verified-creators';
+import {
+  formatPlatformName,
+  normalizePlatform,
+  parseProfileInput,
+  type SupportedPlatform,
+} from '@/lib/handle-parser';
 
-// ── Security constants ───────────────────────────────────────────────────
-const MAX_HANDLE_LENGTH = 64;
-const ALLOWED_PLATFORMS = ['instagram', 'youtube', 'tiktok', 'x', 'reddit', 'dating', 'marketplace', 'freelance'];
+// ── Security & caching constants ─────────────────────────────────────────
 const MAX_NUMERIC_VALUE = 100_000_000_000; // 100B cap
-const MAX_BODY_SIZE_FIELDS = 10;
+const MAX_BODY_SIZE_FIELDS = 12;
 
-const cacheHeaders = {
-  'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=43200',
+const SHORTLINK_HOSTS = new Set(['vm.tiktok.com', 'vt.tiktok.com', 'instagr.am', 'youtu.be']);
+
+const liveCacheHeaders = {
+  'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=1800',
 };
 
-/** Sanitize a handle: strip URLs, @, special chars, enforce length */
-function sanitizeHandle(raw: string): string {
-  return raw
-    .replace(/^https?:\/\/(www\.)?(instagram\.com|tiktok\.com|youtube\.com\/@?)/i, '')
-    .replace(/^@/, '')
-    .split(/[/?#]/)[0]
-    .replace(/[^a-zA-Z0-9_.]/g, '')
-    .trim()
-    .toLowerCase()
-    .slice(0, MAX_HANDLE_LENGTH);
-}
+const noCacheHeaders = {
+  'Cache-Control': 'no-store',
+};
 
 /** Clamp a numeric input to safe bounds */
 function safeNum(val: unknown, fallback: number = 0): number {
@@ -38,44 +40,80 @@ function safeNum(val: unknown, fallback: number = 0): number {
   return Math.max(0, Math.min(n, MAX_NUMERIC_VALUE));
 }
 
-/** Sanitize platform input against allowlist */
-function sanitizePlatform(raw: string): string {
-  const lower = raw.toLowerCase().trim();
-  return ALLOWED_PLATFORMS.includes(lower) ? lower : 'instagram';
+/** Resolve known social short-links safely before extracting handle. */
+async function resolveShortLink(raw: string): Promise<string> {
+  const trimmed = raw.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return trimmed;
+  try {
+    const parsedUrl = new URL(trimmed);
+    const host = parsedUrl.hostname.toLowerCase().replace(/^www\./, '');
+    if (!SHORTLINK_HOSTS.has(host)) return trimmed;
+
+    const res = await fetch(parsedUrl.toString(), {
+      method: 'HEAD',
+      redirect: 'manual',
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(2500),
+    });
+    const loc = res.headers.get('location');
+    if (loc && loc.startsWith('https://')) {
+      return loc;
+    }
+  } catch {
+    // Ignore short-link resolution failure
+  }
+  return trimmed;
 }
 
-/** Capitalize first letter */
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
+async function runLiveScrape(platform: SupportedPlatform, cleanHandle: string): Promise<ScrapedProfile | null> {
+  switch (platform) {
+    case 'youtube':
+      return scrapeYouTubeProfile(cleanHandle);
+    case 'tiktok':
+      return scrapeTikTokProfile(cleanHandle);
+    case 'instagram':
+      return scrapeInstagramProfile(cleanHandle);
+    case 'x':
+      return scrapeXProfile(cleanHandle);
+    case 'reddit':
+      return scrapeRedditProfile(cleanHandle);
+    case 'bluesky':
+      return scrapeBlueskyProfile(cleanHandle);
+    default:
+      return null;
+  }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) as Record<string, unknown>;
 
-    // Reject if body has too many fields (payload stuffing defense)
-    if (Object.keys(body).length > MAX_BODY_SIZE_FIELDS) {
+    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length > MAX_BODY_SIZE_FIELDS) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     }
 
     const { handle = '', followers, following, posts, likes, comments, name, avatarUrl } = body;
-    const platform = sanitizePlatform(body.platform || 'instagram');
+    const requestedPlatform = normalizePlatform(typeof body.platform === 'string' ? body.platform : 'instagram');
 
     if (!handle || typeof handle !== 'string') {
       return NextResponse.json({ error: 'Profile handle is required' }, { status: 400 });
     }
 
-    const cleanHandle = sanitizeHandle(handle);
+    const resolvedInput = await resolveShortLink(handle);
+    const parsed = parseProfileInput(resolvedInput, requestedPlatform);
+    const cleanHandle = parsed.handle;
+    const platform = parsed.detectedPlatform ?? requestedPlatform;
+    const platformDisplay = formatPlatformName(platform);
 
     if (!cleanHandle) {
       return NextResponse.json({ error: 'Invalid handle format' }, { status: 400 });
     }
 
-    // 1. Check verified real profiles first
-    const verified = getVerifiedCreator(cleanHandle);
+    // 1. Check verified real profiles first (platform-scoped)
+    const verified = getVerifiedCreator(cleanHandle, platformDisplay);
     if (verified && (!followers || safeNum(followers) === verified.followers)) {
       const audit = calculateProfileScore({
-        platform: verified.platform as any,
+        platform: verified.platform,
         handle: verified.handle,
         name: verified.name,
         followers: verified.followers,
@@ -84,8 +122,8 @@ export async function POST(req: NextRequest) {
         avatarUrl: verified.avatarUrl,
         isVerified: true,
       });
-      saveAuditToStore(audit);
-      return NextResponse.json({ success: true, report: audit }, { headers: cacheHeaders });
+      await saveAuditToEdgeCache(audit);
+      return NextResponse.json({ success: true, report: audit }, { headers: noCacheHeaders });
     }
 
     // 2. If user provides explicit numbers from form/verification modal
@@ -94,12 +132,13 @@ export async function POST(req: NextRequest) {
       const numFollowing = safeNum(following);
       const numPosts = safeNum(posts);
       const sanitizedName = typeof name === 'string' ? name.slice(0, 100).replace(/[<>"'&]/g, '') : cleanHandle;
-      const customAvatar = typeof avatarUrl === 'string' && avatarUrl.startsWith('https://')
-        ? avatarUrl.slice(0, 500)
-        : `https://ui-avatars.com/api/?name=${encodeURIComponent(cleanHandle)}&background=059669&color=ffffff&bold=true`;
+      const customAvatar =
+        typeof avatarUrl === 'string' && avatarUrl.startsWith('https://') && !avatarUrl.includes('ui-avatars.com')
+          ? avatarUrl.slice(0, 500)
+          : '';
 
       const audit = calculateProfileScore({
-        platform: capitalize(platform) as any,
+        platform: platformDisplay,
         handle: `@${cleanHandle}`,
         name: sanitizedName,
         followers: numFollowers,
@@ -110,61 +149,61 @@ export async function POST(req: NextRequest) {
         avatarUrl: customAvatar,
       });
 
-      saveAuditToStore(audit);
-      return NextResponse.json({ success: true, report: audit }, { headers: cacheHeaders });
+      await saveAuditToEdgeCache(audit);
+      return NextResponse.json({ success: true, report: audit }, { headers: noCacheHeaders });
     }
 
-    // 3. Try live scraping based on platform
-    let scrapedData = null;
-
-    if (platform === 'youtube') {
-      scrapedData = await scrapeYouTubeProfile(cleanHandle);
-    } else if (platform === 'tiktok') {
-      scrapedData = await scrapeTikTokProfile(cleanHandle);
-    } else {
-      scrapedData = await scrapeInstagramProfile(cleanHandle);
+    // 3. Check edge cache before hitting live scrapers
+    const cached = await getAuditFromEdgeCache(cleanHandle, platformDisplay);
+    if (cached) {
+      return NextResponse.json({ success: true, report: cached }, { headers: noCacheHeaders });
     }
+
+    // 4. Try live scraping based on platform
+    const scrapedData = await runLiveScrape(platform, cleanHandle);
 
     if (scrapedData && scrapedData.followers > 0) {
       const audit = calculateProfileScore({
-        platform: capitalize(platform) as any,
+        platform: platformDisplay,
         handle: scrapedData.handle,
         name: scrapedData.name,
         followers: scrapedData.followers,
         following: scrapedData.following,
         posts: scrapedData.posts,
+        likes: scrapedData.likes,
+        accountAgeDays: scrapedData.accountAgeDays,
         avatarUrl: scrapedData.avatarUrl,
         isVerified: scrapedData.isVerifiedReal,
       });
 
-      saveAuditToStore(audit);
-      return NextResponse.json({ success: true, report: audit }, { headers: cacheHeaders });
+      await saveAuditToEdgeCache(audit);
+      return NextResponse.json({ success: true, report: audit }, { headers: noCacheHeaders });
     }
 
-    // 4. Return empty report with needsVerification — NEVER show fake data
+    // 5. Return unverified baseline — NEVER show fake numbers or cache failures
     const baseline = calculateProfileScore({
-      platform: capitalize(platform) as any,
+      platform: platformDisplay,
       handle: `@${cleanHandle}`,
       name: cleanHandle.charAt(0).toUpperCase() + cleanHandle.slice(1),
       followers: 0,
       following: 0,
       posts: 0,
-      avatarUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(cleanHandle)}&background=059669&color=ffffff&bold=true`,
+      avatarUrl: '',
     });
-    baseline.needsVerification = true;
-    saveAuditToStore(baseline);
 
-    return NextResponse.json({
-      success: true,
-      report: baseline,
-      needsInput: true,
-      handle: `@${cleanHandle}`,
-      platform,
-      message: 'We couldn\'t access this profile automatically. Please enter the real stats below for an accurate audit.',
-    }, { headers: cacheHeaders });
+    return NextResponse.json(
+      {
+        success: true,
+        report: baseline,
+        needsInput: true,
+        handle: `@${cleanHandle}`,
+        platform,
+        message: "We couldn't access this profile automatically. Please enter the real stats below for an accurate audit.",
+      },
+      { headers: noCacheHeaders },
+    );
   } catch (error: unknown) {
     console.error('Audit API error:', error);
-    // Never leak internal error details to the client
     return NextResponse.json({ error: 'An internal error occurred. Please try again.' }, { status: 500 });
   }
 }
@@ -172,29 +211,33 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const handleParam = searchParams.get('handle') || searchParams.get('id');
-  const platform = sanitizePlatform(searchParams.get('platform') || 'instagram');
+  const requestedPlatform = normalizePlatform(searchParams.get('platform') || 'instagram');
 
   if (!handleParam) {
     return NextResponse.json({ error: 'Handle or ID is required' }, { status: 400 });
   }
 
-  const cleanHandle = sanitizeHandle(handleParam);
+  const resolvedInput = await resolveShortLink(handleParam);
+  const parsed = parseProfileInput(resolvedInput, requestedPlatform);
+  const cleanHandle = parsed.handle;
+  const platform = parsed.detectedPlatform ?? requestedPlatform;
+  const platformDisplay = formatPlatformName(platform);
 
   if (!cleanHandle) {
     return NextResponse.json({ error: 'Invalid handle format' }, { status: 400 });
   }
 
-  // 1. Check in-memory store
-  const cached = getAuditFromStore(cleanHandle);
+  // 1. Check in-memory + Cloudflare Edge Cache (platform-scoped)
+  const cached = await getAuditFromEdgeCache(cleanHandle, platformDisplay);
   if (cached) {
-    return NextResponse.json({ success: true, report: cached }, { headers: cacheHeaders });
+    return NextResponse.json({ success: true, report: cached }, { headers: liveCacheHeaders });
   }
 
-  // 2. Check verified real profiles
-  const verified = getVerifiedCreator(cleanHandle);
+  // 2. Check verified real profiles (platform-scoped)
+  const verified = getVerifiedCreator(cleanHandle, platformDisplay);
   if (verified) {
     const audit = calculateProfileScore({
-      platform: verified.platform as any,
+      platform: verified.platform,
       handle: verified.handle,
       name: verified.name,
       followers: verified.followers,
@@ -203,55 +246,50 @@ export async function GET(req: NextRequest) {
       avatarUrl: verified.avatarUrl,
       isVerified: true,
     });
-    saveAuditToStore(audit);
-    return NextResponse.json({ success: true, report: audit }, { headers: cacheHeaders });
+    await saveAuditToEdgeCache(audit);
+    return NextResponse.json({ success: true, report: audit }, { headers: liveCacheHeaders });
   }
 
   // 3. Try live scraping
-  let scrapedData = null;
-
-  if (platform === 'youtube') {
-    scrapedData = await scrapeYouTubeProfile(cleanHandle);
-  } else if (platform === 'tiktok') {
-    scrapedData = await scrapeTikTokProfile(cleanHandle);
-  } else {
-    scrapedData = await scrapeInstagramProfile(cleanHandle);
-  }
+  const scrapedData = await runLiveScrape(platform, cleanHandle);
 
   if (scrapedData && scrapedData.followers > 0) {
     const audit = calculateProfileScore({
-      platform: capitalize(platform) as any,
+      platform: platformDisplay,
       handle: scrapedData.handle,
       name: scrapedData.name,
       followers: scrapedData.followers,
       following: scrapedData.following,
       posts: scrapedData.posts,
+      likes: scrapedData.likes,
+      accountAgeDays: scrapedData.accountAgeDays,
       avatarUrl: scrapedData.avatarUrl,
       isVerified: scrapedData.isVerifiedReal,
     });
 
-    saveAuditToStore(audit);
-    return NextResponse.json({ success: true, report: audit }, { headers: cacheHeaders });
+    await saveAuditToEdgeCache(audit);
+    return NextResponse.json({ success: true, report: audit }, { headers: liveCacheHeaders });
   }
 
-  // Return empty report — NEVER show fake data
+  // 4. Return unverified baseline — NEVER show fake data or cache failure
   const baseline = calculateProfileScore({
-    platform: capitalize(platform) as any,
+    platform: platformDisplay,
     handle: `@${cleanHandle}`,
     name: cleanHandle.charAt(0).toUpperCase() + cleanHandle.slice(1),
     followers: 0,
     following: 0,
     posts: 0,
-    avatarUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(cleanHandle)}&background=059669&color=ffffff&bold=true`,
+    avatarUrl: '',
   });
-  baseline.needsVerification = true;
-  saveAuditToStore(baseline);
 
-  return NextResponse.json({
-    success: true,
-    report: baseline,
-    needsInput: true,
-    handle: `@${cleanHandle}`,
-    platform,
-  }, { headers: cacheHeaders });
+  return NextResponse.json(
+    {
+      success: true,
+      report: baseline,
+      needsInput: true,
+      handle: `@${cleanHandle}`,
+      platform,
+    },
+    { headers: noCacheHeaders },
+  );
 }

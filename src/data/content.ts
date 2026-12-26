@@ -63,6 +63,7 @@ export const PLATFORMS: Platform[] = [
   { id: 'tiktok', label: 'TikTok', color: '#111827' },
   { id: 'youtube', label: 'YouTube', color: '#FF0000' },
   { id: 'x', label: 'X / Twitter', color: '#111827' },
+  { id: 'bluesky', label: 'Bluesky', color: '#0285FF' },
   { id: 'facebook', label: 'Facebook', color: '#1877F2' },
   { id: 'linkedin', label: 'LinkedIn', color: '#0A66C2' },
   { id: 'reddit', label: 'Reddit', color: '#FF4500' },

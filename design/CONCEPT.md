@@ -1,5 +1,14 @@
 # isshereal.com: Concept and Art Direction
 
+> **Superseded on 2026-11-17.** The live site no longer uses the Darkroom
+> direction described below. The owner chose the "Search First" direction
+> (white field, slate ink, one blue accent, green = real, red = fake, system
+> sans, centred header band, bordered rounded cards, plain wording with no
+> photography metaphors). Every route is built on the kit in
+> `src/styles/pages/direct.css` and `src/styles/pages/kit.css`, with shared
+> parts in `src/components/direct/Kit.tsx`. Follow that kit for new work.
+> This file is kept as history only.
+
 Stage 1 of 6. Direction B, "The Darkroom", chosen on 2026-10-30 from three
 directions (A: Document Lab, B: Darkroom, C: Natural History of Fakes).
 Approved decisions here govern every later stage. Later stages must read this

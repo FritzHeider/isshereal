@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { LegalSheet, type Clause } from '@/components/library/LegalSheet';
+import { LegalPage, type Clause } from '@/components/library/LegalSheet';
 
 const DESCRIPTION =
   'Privacy policy for isshereal.com: no credentials requested, public information only, history kept in your browser, and nothing sold to data brokers or advertisers.';
@@ -14,14 +14,13 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     url: 'https://isshereal.com/privacy',
     type: 'article',
-    images: [{ url: '/api/og', width: 1200, height: 630, alt: 'The isshereal privacy data sheet.' }],
+    images: [{ url: '/api/og', width: 1200, height: 630, alt: 'isshereal.com privacy policy.' }],
   },
 };
 
 const CLAUSES: Clause[] = [
   {
     id: 'pr-01',
-    code: 'PR-01',
     title: 'Information we process',
     body: (
       <>
@@ -44,7 +43,6 @@ const CLAUSES: Clause[] = [
   },
   {
     id: 'pr-02',
-    code: 'PR-02',
     title: 'How we use public data',
     body: (
       <>
@@ -59,7 +57,6 @@ const CLAUSES: Clause[] = [
   },
   {
     id: 'pr-03',
-    code: 'PR-03',
     title: 'Caching and storage in your browser',
     body: (
       <>
@@ -82,7 +79,6 @@ const CLAUSES: Clause[] = [
   },
   {
     id: 'pr-04',
-    code: 'PR-04',
     title: 'Sharing with third parties',
     body: (
       <p>
@@ -93,7 +89,6 @@ const CLAUSES: Clause[] = [
   },
   {
     id: 'pr-05',
-    code: 'PR-05',
     title: 'Removal and cache purge requests',
     body: (
       <p>
@@ -104,7 +99,6 @@ const CLAUSES: Clause[] = [
   },
   {
     id: 'pr-06',
-    code: 'PR-06',
     title: 'Contacting us about privacy',
     body: (
       <p>
@@ -117,30 +111,34 @@ const CLAUSES: Clause[] = [
 
 export default function PrivacyPage() {
   return (
-    <LegalSheet
-      frame="PR"
-      publication="PR-1 Privacy"
+    <LegalPage
       crumb="Privacy"
       titleId="privacy-title"
       title="Privacy policy"
       lede="isshereal.com was built on one rule: we never want, and never ask for, access to your private accounts or credentials."
+      updated="October 2026"
       effective="September 2026"
       revision="October 2026, wording clarified. No commitment changed."
-      notice={
-        <dl className="legal-commitments">
-          <div>
-            <dt>No passwords, ever</dt>
-            <dd>We never ask you to connect a social account, grant access, or type credentials.</dd>
-          </div>
-          <div>
-            <dt>Public data only</dt>
-            <dd>We only read what any ordinary web browser can already see.</dd>
-          </div>
-          <div>
-            <dt>Nothing sold</dt>
-            <dd>Your history stays in your own browser and is never sold to advertisers.</dd>
-          </div>
-        </dl>
+      summary={
+        <div className="dh-callout docs-summary" data-tone="info" role="note" aria-labelledby="privacy-summary-title">
+          <h2 id="privacy-summary-title" className="docs-summary__title">
+            In short
+          </h2>
+          <dl className="docs-summary__list">
+            <div>
+              <dt>No passwords, ever</dt>
+              <dd>We never ask you to connect a social account, grant access, or type credentials.</dd>
+            </div>
+            <div>
+              <dt>Public data only</dt>
+              <dd>We only read what any ordinary web browser can already see.</dd>
+            </div>
+            <div>
+              <dt>Nothing sold</dt>
+              <dd>Your history stays in your own browser and is never sold to advertisers.</dd>
+            </div>
+          </dl>
+        </div>
       }
       clauses={CLAUSES}
     />

@@ -1,13 +1,12 @@
 /* ==========================================================================
    isshereal.com · Direct theme (site-wide)
-   Re-skins every darkroom page to match the search-first homepage:
-   white field, slate ink, one blue accent, green = real, red = fake,
-   system sans type, sentence-case headings, no grain or safelight glow.
+   The search-first look: white field, slate ink, one blue accent,
+   green = real, red = fake, system sans type.
 
-   This file is imported UNLAYERED and last, so it wins over every
-   @layer in tokens.css and the component sheets without !important.
-   Keep it to token overrides plus a few blanket rules; page-specific
-   fixes live with each page's own stylesheet.
+   design/tokens.css still declares the token names, the reset and the base
+   layer. This file is imported UNLAYERED and last, so its values win over
+   every @layer without !important. Keep it to token values and document-level
+   rules; components live in src/styles/pages/direct.css and kit.css.
    ========================================================================== */
 
 /* ---- Palette and type: one light theme for every scope ---- */
@@ -120,127 +119,11 @@ body {
 }
 body::after { content: none; }
 
-/* ---- Headings: sentence case, heavy sans, tight tracking ---- */
-h1, h2, h3, h4 {
-  font-family: var(--font-display);
-  text-transform: none;
-  font-weight: 800;
-  font-stretch: normal;
-  font-variation-settings: normal;
-}
-h3 { font-weight: 700; }
-h4 { font-weight: 700; }
-
-/* Small mono labels become sans eyebrows */
-.label, h5, h6 {
-  font-family: var(--font-text);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--c-text-2);
-}
-
-/* ---- Links ---- */
-a { text-decoration-color: var(--c-line-strong); }
-a:hover { color: var(--c-safe); }
-a:active { color: var(--c-safe-hover); }
-
 ::selection { background: #c7d7fb; color: #0f172a; }
-
-:focus-visible {
-  outline: 3px solid #2457d6;
-  outline-offset: 2px;
-  box-shadow: none;
-}
 
 ::-webkit-scrollbar-track { background: #f1f5f9; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-color: #f1f5f9; }
 ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
-/* ---- Strip darkroom surfaces down to flat cards ---- */
-.tray,
-.sheet,
-.contact,
-.enlarger,
-.state--fogged {
-  background: var(--c-tray);
-}
-.print, .memo, .tray__print { background-image: none; }
-.print::after,
-.print__emulsion::after,
-.frame__img::after,
-.filmstrip__img::after,
-.tray__emulsion::before { content: none; }
-.enlarger__grid,
-.grease-stroke,
-.grease-note { filter: none; }
-.latent {
-  background-image: linear-gradient(100deg, #f1f5f9 30%, #e2e8f0 50%, #f1f5f9 70%);
-  background-size: 300% 100%;
-}
-
-/* Photos in natural colour */
-.frame__img img,
-.filmstrip__img img,
-.tray__still,
-.about-essay__print .print__img,
-a.frame:hover .frame__img img,
-button.frame:hover .frame__img img,
-.filmstrip__link:hover .filmstrip__img img,
-.archive-sleeve__thumb img {
-  filter: none;
-}
-
-/* ---- Code keeps a real monospace ---- */
+/* Real code keeps a monospace. */
 code, kbd, samp, pre, pre * { font-family: var(--font-code); }
-td, th, data, output, .tabular { font-variant-numeric: tabular-nums lining-nums; }
-
-/* ---- Controls read in normal case ---- */
-button, .btn, .chip, .sort-btn, .switch__text,
-label, legend, .field__label, .filmfield__label,
-input, textarea, select,
-th, dt, dd, a, strong, time, .req, .tag, .method {
-  text-transform: none;
-  letter-spacing: normal;
-}
-.btn, .chip, button { font-weight: 600; }
-
-/* ---- Film-edge captions and rebate marks are decoration only ---- */
-.edge-mark { display: none; }
-.edgecode { letter-spacing: 0.04em; }
-
-/* ---- Keep the big readings and titles at a sensible size ---- */
-.report__handle { font-size: clamp(2rem, 1.2rem + 3vw, 3.25rem); }
-.exhibit-plate__rank,
-.exhibit-method__numeral { font-size: var(--step-numeral); }
-
-/* About page pull quotes: sentence case at heading size */
-.about-pull, .about-pull * { text-transform: none; font-size: var(--step-4); line-height: var(--lh-4); }
-.about-pull p { max-width: 28ch; }
-
-/* Compare tool: a plain panel instead of a backlit light box */
-.lightbox {
-  background: var(--c-tray);
-  border: 1px solid var(--c-line);
-  border-radius: var(--radius-3);
-  box-shadow: none;
-  color: var(--c-text);
-}
-
-/* Print photos: light placeholder behind avatars, natural colour */
-.print__emulsion { background: var(--c-rebate); }
-.print__img { filter: none; }
-
-/* Grease-pencil verdicts become flat status tags */
-.grease-note {
-  --tilt: 0deg;
-  font-family: var(--font-text);
-  text-transform: none;
-  letter-spacing: normal;
-  font-size: 0.875rem;
-  line-height: 1.2;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--c-wash-amber);
-}
-.grease-note--cyan { background: var(--c-wash-cyan); }
-.grease-note--safe { background: var(--c-wash-safe); }

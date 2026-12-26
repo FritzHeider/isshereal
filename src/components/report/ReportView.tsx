@@ -2,20 +2,17 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { SAMPLE_REPORTS } from '@/data/content';
 import { VERIFIED_CREATORS } from '@/data/verified-creators';
 import { calculateProfileScore, parseCount, type AuditResult } from '@/lib/audit-engine';
-import { greaseVerdict, scoreTone } from '@/lib/utils';
-import { Edge } from '@/components/darkroom/Edge';
-import { DevelopTray } from '@/components/darkroom/DevelopTray';
-import { Glyph, platformCode, platformGlyph } from '@/components/darkroom/Glyph';
-import { GreaseNote } from '@/components/darkroom/Grease';
-import { Reading } from '@/components/darkroom/Reading';
+import { formatPlatformName, type SupportedPlatform } from '@/lib/handle-parser';
+import { verdictLabel } from '@/lib/utils';
+import { Avatar, Badge, Crumbs, fakeTone, scoreTone } from '@/components/direct/Kit';
+import { Glyph, platformGlyph } from '@/components/Glyph';
 import { NumbersForm } from '@/components/report/NumbersForm';
-import { TestStrip } from '@/components/report/TestStrip';
-import { ExaminerNote } from '@/components/report/ExaminerNote';
-import { SharePrint } from '@/components/report/SharePrint';
+import { EngagementScale } from '@/components/report/EngagementScale';
+import { ReportSummary } from '@/components/report/ReportSummary';
+import { ShareActions } from '@/components/report/ShareActions';
 import { ReportPageJsonLd } from '@/components/JsonLd';
 
 export type Report = AuditResult & { needsVerification?: boolean };
@@ -24,37 +21,53 @@ function cleanNumber(val: string): number {
   return parseCount((val || '').trim());
 }
 
-function frameFor(handle: string): string {
-  const n = handle.split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-  return `${(n % 36) + 1}${'ABCD'[n % 4]}`;
-}
-
-/** Deterministic related prints (no shuffling, so server and client agree). */
+/** Deterministic related reports (no shuffling, so server and client agree). */
 function relatedFor(current: string) {
   const pool = [
-    ...SAMPLE_REPORTS.map((r) => ({ id: r.id, handle: r.handle, platform: r.platform, fakePct: r.fakePct, avatar: r.avatarImage })),
+    ...SAMPLE_REPORTS.map((r) => ({ id: r.id, rawKey: r.id, handle: r.handle, platform: r.platform, fakePct: r.fakePct, avatar: r.avatarImage })),
     ...Object.entries(VERIFIED_CREATORS)
       .filter(([, v]) => v.avatarUrl.startsWith('/'))
-      .map(([id, v]) => ({ id, handle: v.handle, platform: v.platform, fakePct: v.fakePct, avatar: v.avatarUrl })),
-  ].filter((p, i, arr) => p.id.toLowerCase() !== current && arr.findIndex((q) => q.avatar === p.avatar) === i);
+      .map(([id, v]) => ({ id: `${v.platform.toLowerCase()}_${id}`, rawKey: id, handle: v.handle, platform: v.platform, fakePct: v.fakePct, avatar: v.avatarUrl })),
+  ].filter(
+    (p, i, arr) =>
+      p.id.toLowerCase() !== current &&
+      p.rawKey.toLowerCase() !== current &&
+      arr.findIndex((q) => q.avatar === p.avatar) === i,
+  );
   const start = current.split('').reduce((a, c) => a + c.charCodeAt(0), 0) % Math.max(1, pool.length);
   return Array.from({ length: Math.min(5, pool.length) }, (_, i) => pool[(start + i) % pool.length]);
 }
 
+function trail(handle: string) {
+  return [{ label: 'Home', href: '/' }, { label: 'Check a profile', href: '/analyze' }, { label: handle }];
+}
+
 /**
  * The report view. Known profiles (verified creators and the fictional
- * examples) arrive resolved from the server as `initial`, so the print is in
- * the first HTML response; anything else is examined in the browser.
+ * examples) arrive resolved from the server as `initial`, so the whole
+ * report is in the first HTML response; anything else is checked in the browser.
  */
-export function ReportView({ rawId, cleanHandle, initial }: { rawId: string; cleanHandle: string; initial: Report | null }) {
+export function ReportView({
+  rawId,
+  cleanHandle,
+  platformHint = 'instagram',
+  initial,
+}: {
+  rawId: string;
+  cleanHandle: string;
+  platformHint?: SupportedPlatform;
+  initial: Report | null;
+}) {
   const fmt = (n?: number) => (n ? n.toLocaleString('en-US') : '');
-  const [phase, setPhase] = useState<'loading' | 'ready' | 'needs-numbers' | 'fogged'>(initial ? 'ready' : 'loading');
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'needs-numbers' | 'no-handle'>(initial ? 'ready' : 'loading');
   const [report, setReport] = useState<Report | null>(initial);
   const [adjusting, setAdjusting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editFollowers, setEditFollowers] = useState(fmt(initial?.followersCount));
   const [editFollowing, setEditFollowing] = useState(fmt(initial?.followingCount));
   const [editPosts, setEditPosts] = useState(fmt(initial?.postsCount));
+  const [editLikes, setEditLikes] = useState('');
+  const [editComments, setEditComments] = useState('');
 
   const fill = (r: { followersCount?: number; followingCount?: number; postsCount?: number }) => {
     if (r.followersCount) setEditFollowers(r.followersCount.toLocaleString('en-US'));
@@ -68,34 +81,36 @@ export function ReportView({ rawId, cleanHandle, initial }: { rawId: string; cle
     async function load() {
       setPhase('loading');
       if (!cleanHandle) {
-        setPhase('fogged');
+        setPhase('no-handle');
         return;
       }
 
-      // 2. A print developed earlier in this browser
+      const platKey = platformHint.toLowerCase();
+      // 2. A report made earlier in this browser (platform-scoped)
       try {
-        const cached = localStorage.getItem(`audit_${rawId}`) || localStorage.getItem(`audit_${cleanHandle}`);
+        const cached =
+          localStorage.getItem(`audit_${rawId}`) ||
+          localStorage.getItem(`audit_${platKey}_${cleanHandle}`) ||
+          (platKey === 'instagram' ? localStorage.getItem(`audit_${cleanHandle}`) : null);
         if (cached) {
           const parsed = JSON.parse(cached) as Report;
           if (cancelled) return;
-          if (!parsed.needsVerification) {
+          if (!parsed.needsVerification && parsed.followersCount > 0) {
             setReport(parsed);
             fill(parsed);
             setPhase('ready');
             return;
           }
-          // A placeholder print from an unreachable profile: ask for the numbers instead.
-          setReport(null);
-          setPhase('needs-numbers');
-          return;
         }
       } catch {
         /* storage blocked or corrupt: fetch again */
       }
 
-      // 3. A live examination
+      // 3. A live check using the resolved platform
       try {
-        const res = await fetch(`/api/audit?handle=${encodeURIComponent(cleanHandle)}&platform=instagram`);
+        const res = await fetch(
+          `/api/audit?handle=${encodeURIComponent(cleanHandle)}&platform=${encodeURIComponent(platKey)}`,
+        );
         if (res.ok) {
           const data = await res.json();
           // needsInput means the platform didn't answer and the numbers are placeholders: never show them as a result.
@@ -126,9 +141,9 @@ export function ReportView({ rawId, cleanHandle, initial }: { rawId: string; cle
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rawId, cleanHandle]);
+  }, [rawId, cleanHandle, platformHint]);
 
-  const develop = (e: React.FormEvent) => {
+  const recalculate = (e: React.FormEvent) => {
     e.preventDefault();
     const followers = cleanNumber(editFollowers);
     if (!followers || followers <= 0) {
@@ -137,12 +152,14 @@ export function ReportView({ rawId, cleanHandle, initial }: { rawId: string; cle
     }
     setError(null);
     const updated = calculateProfileScore({
-      platform: report?.platform || 'Instagram',
+      platform: (report?.platform || formatPlatformName(platformHint)) as AuditResult['platform'],
       handle: report?.handle || `@${cleanHandle}`,
       name: report?.name || cleanHandle,
       followers,
       following: cleanNumber(editFollowing),
       posts: cleanNumber(editPosts),
+      likes: editLikes.trim() ? cleanNumber(editLikes) : undefined,
+      comments: editComments.trim() ? cleanNumber(editComments) : undefined,
       avatarUrl: report?.avatarImage || '',
     });
     updated.needsVerification = false;
@@ -151,109 +168,108 @@ export function ReportView({ rawId, cleanHandle, initial }: { rawId: string; cle
     setPhase('ready');
     try {
       localStorage.setItem(`audit_${updated.id}`, JSON.stringify(updated));
-      localStorage.setItem(`audit_${cleanHandle}`, JSON.stringify(updated));
+      localStorage.setItem(`audit_${updated.platform.toLowerCase()}_${cleanHandle}`, JSON.stringify(updated));
     } catch {
       /* storage blocked */
     }
   };
 
   /* ---------------------------------------------------------------- loading */
-  // Same composition as the latent (needs-numbers) view, which is where most
-  // live lookups that take a while end up: the handle headline paints at once.
+  // Same layout as the needs-numbers view, which is where most slow lookups
+  // end up: the handle headline shows at once.
   if (phase === 'loading') {
     return (
-      <section className="report band band--tray page-grid" aria-busy="true" aria-labelledby="latent-title">
-        <Edge frame={frameFor(cleanHandle)} label="Latent image" />
-        <div className="report__latent">
-          <div className="report__latent-copy">
-            <nav className="crumbs" aria-label="Breadcrumb">
-              <ol>
-                <li><Link href="/">Home</Link></li>
-                <li><Link href="/analyze">Check a profile</Link></li>
-                <li><span aria-current="page">@{cleanHandle}</span></li>
-              </ol>
-            </nav>
-            <h1 id="latent-title" className="report__handle display-l">@{cleanHandle}</h1>
-            <p className="lede" role="status">
-              Checking. Pulling the public numbers for this profile; if the platform won’t share them, you can type them
-              in here.
+      <div aria-busy="true">
+        <header className="dh-pagehead">
+          <div className="dh-pagehead__inner">
+            <Crumbs trail={trail(`@${cleanHandle}`)} />
+            <h1 className="dh-pagehead__title rp-handle">@{cleanHandle}</h1>
+            <p className="dh-pagehead__lede rp-status" role="status">
+              <span className="dh-spinner" aria-hidden="true" />
+              <span>
+                Checking this profile. We are reading its public numbers. If the platform won’t share them, you can type
+                them in here.
+              </span>
             </p>
           </div>
-          <div className="report__latent-form sheet" aria-hidden="true">
-            <div className="sheet__head">
-              <span className="sheet__code">Public numbers · frame {frameFor(cleanHandle)}</span>
-              <span className="label text-2">Holding for fixer</span>
-            </div>
-            <div className="report__latent-lines">
-              <span className="latent latent--block" />
-              <span className="latent latent--line" />
-              <span className="latent latent--line report__latent-short" />
+        </header>
+        <section className="dh-section" aria-hidden="true">
+          <div className="dh-wrap dh-wrap--narrow">
+            <div className="dh-panel">
+              <div className="dh-panel__body">
+                <span className="dh-skeleton rp-skeleton--block" />
+                <span className="dh-skeleton" />
+                <span className="dh-skeleton rp-skeleton--short" />
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
     );
   }
 
-  /* ---------------------------------------------------------------- fogged */
-  if (phase === 'fogged') {
+  /* -------------------------------------------------------------- no handle */
+  if (phase === 'no-handle') {
     return (
-      <section className="report band band--tray page-grid">
-        <Edge frame="00" label="Fogged" />
-        <div className="report__solo">
-          <div className="state state--fogged">
-            <span className="state__mark"><Glyph name="fogged" size={32} /></span>
-            <div className="state__body">
-              <h1 className="state__title">No profile to check</h1>
-              <p>There was no handle in this address, so nothing was checked and nothing was guessed.</p>
-              <Link href="/analyze" className="btn btn--safe">Check a profile <Glyph name="arrow-right" size={18} /></Link>
-            </div>
+      <header className="dh-pagehead rp-solo">
+        <div className="dh-pagehead__inner">
+          <h1 className="dh-pagehead__title">No profile to check</h1>
+          <p className="dh-pagehead__lede">
+            There was no handle in this address, so nothing was checked and nothing was guessed.
+          </p>
+          <div className="dh-pagehead__actions">
+            <Link href="/analyze" className="dh-btn dh-btn--primary dh-btn--lg">
+              Check a profile
+            </Link>
           </div>
         </div>
-      </section>
+      </header>
     );
   }
 
   /* ------------------------------------------------- needs public numbers */
   if (phase === 'needs-numbers' && !report) {
     return (
-      <section className="report band band--tray page-grid" aria-labelledby="latent-title">
-        <Edge frame={frameFor(cleanHandle)} label="Latent image" />
-        <div className="report__latent">
-          <div className="report__latent-copy">
-            <nav className="crumbs" aria-label="Breadcrumb">
-              <ol>
-                <li><Link href="/">Home</Link></li>
-                <li><Link href="/analyze">Check a profile</Link></li>
-                <li><span aria-current="page">@{cleanHandle}</span></li>
-              </ol>
-            </nav>
-            <h1 id="latent-title" className="report__handle display-l">@{cleanHandle}</h1>
-            <p className="lede">
+      <>
+        <header className="dh-pagehead">
+          <div className="dh-pagehead__inner">
+            <Crumbs trail={trail(`@${cleanHandle}`)} />
+            <span className="dh-pill">No result yet</span>
+            <h1 className="dh-pagehead__title rp-handle">@{cleanHandle}</h1>
+            <p className="dh-pagehead__lede">
               The platform didn’t share this profile’s numbers, so there is no result yet. Type in what the profile
-              shows and we’ll check those. <em>We won’t guess.</em>
+              shows and we’ll check those. <strong>We won’t guess.</strong>
             </p>
           </div>
-          <div className="report__latent-form sheet">
-            <div className="sheet__head">
-              <span className="sheet__code">Public numbers · frame {frameFor(cleanHandle)}</span>
-              <span className="label text-2">From the profile page</span>
+        </header>
+        <section className="dh-section" aria-labelledby="numbers-title">
+          <div className="dh-wrap dh-wrap--narrow">
+            <div className="dh-panel">
+              <div className="dh-panel__head">
+                <h2 id="numbers-title" className="dh-panel__title">Enter the numbers from the profile page</h2>
+              </div>
+              <div className="dh-panel__body">
+                <NumbersForm
+                  idPrefix="numbers"
+                  followers={editFollowers}
+                  following={editFollowing}
+                  posts={editPosts}
+                  likes={editLikes}
+                  comments={editComments}
+                  onFollowers={setEditFollowers}
+                  onFollowing={setEditFollowing}
+                  onPosts={setEditPosts}
+                  onLikes={setEditLikes}
+                  onComments={setEditComments}
+                  onSubmit={recalculate}
+                  error={error}
+                  submitLabel="Check these numbers"
+                />
+              </div>
             </div>
-            <NumbersForm
-              idPrefix="latent"
-              followers={editFollowers}
-              following={editFollowing}
-              posts={editPosts}
-              onFollowers={setEditFollowers}
-              onFollowing={setEditFollowing}
-              onPosts={setEditPosts}
-              onSubmit={develop}
-              error={error}
-              submitLabel="Develop"
-            />
           </div>
-        </div>
-      </section>
+        </section>
+      </>
     );
   }
 
@@ -265,226 +281,274 @@ export function ReportView({ rawId, cleanHandle, initial }: { rawId: string; cle
   const platform = report.platform || 'Instagram';
   const realPct = report.realPct ?? 100 - report.fakePct;
   const fakePct = report.fakePct;
-  const tone = scoreTone(report.score);
-  const frame = frameFor(cleanHandle);
+  const tone = scoreTone(report.score) as 'low' | 'mid' | 'high';
+  const flagged = tone !== 'low';
   const rate = parseFloat(String(report.engagementRate));
   const rateKnown = Number.isFinite(rate) && /%/.test(String(report.engagementRate));
   const ratio = report.followingCount ? report.followersCount / Math.max(1, report.followingCount) : null;
   const related = relatedFor(cleanHandle);
   const avatar = report.avatarImage && !report.avatarImage.includes('ui-avatars.com') ? report.avatarImage : undefined;
-  const hasAvatar = !!avatar;
-  const verdictWords = greaseVerdict(report.score);
+  const verdictWords = verdictLabel(report.score);
   const reach = rateKnown ? report.followersCount * (rate / 100) : null;
   const cpm = ({ youtube: 15, instagram: 10, tiktok: 8, x: 5 } as Record<string, number>)[platform.toLowerCase()] ?? 10;
   const usd = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
+  const riskSignals = report.riskSignals || [];
+  const verifiedSignals = report.verifiedSignals || [];
+  const showName = name.replace(/^@/, '').toLowerCase() !== handle.replace(/^@/, '').toLowerCase();
 
   return (
-    <article className={`report report--${tone}`} aria-labelledby="report-title">
-      {/* 01 · The print */}
-      <section className="band band--contact page-grid">
-        <Edge frame={frame} label={`${platformCode(platform)} ▸ report`} />
-        <div className="report__top">
-          <div className="report__print">
-            <DevelopTray
-              handle={handle}
-              followersLabel={`${platform} · ${report.followers}`}
-              realPct={realPct}
-              fakePct={fakePct}
-              avatar={avatar}
-              alt={hasAvatar ? `Profile photo of ${handle}` : `Placeholder image for ${handle}`}
-              frame={frame}
-              priority
-              verdict={
-                <GreaseNote tone={tone === 'ghost' ? 'cyan' : 'amber'} tilt={-3}>
-                  {verdictWords}
-                </GreaseNote>
-              }
-            />
-          </div>
-
-          <div className="report__id">
-            <nav className="crumbs" aria-label="Breadcrumb">
-              <ol>
-                <li><Link href="/">Home</Link></li>
-                <li><Link href="/analyze">Check a profile</Link></li>
-                <li><span aria-current="page">{handle}</span></li>
-              </ol>
-            </nav>
-            <p className="edgecode">
-              <Glyph name={platformGlyph(platform)} size={16} /> {platform} ▸ frame {frame}
-              {report.isLive ? <span className="tag tag--developed">Live numbers</span> : null}
+    <article aria-labelledby="report-title">
+      {/* Report header */}
+      <header className="dh-pagehead">
+        <div className="dh-pagehead__inner">
+          <Crumbs trail={trail(handle)} />
+          <Avatar src={avatar} name={name} size="xl" priority />
+          <div className="rp-id">
+            <h1 id="report-title" className="dh-pagehead__title rp-handle">{handle}</h1>
+            {showName ? <p className="rp-name">{name}</p> : null}
+            <p className="rp-meta">
+              <span className="rp-meta__platform">
+                <Glyph name={platformGlyph(platform)} size={18} /> {platform}
+              </span>
+              <span>{report.followers}</span>
+              {report.isLive ? <span className="dh-tag">Live numbers</span> : null}
             </p>
-            <h1 id="report-title" className="report__handle display-l">{handle}</h1>
-            <p className="report__name">{name}</p>
+          </div>
+          <Badge tone={tone}>{verdictWords}</Badge>
+          <div className="dh-pagehead__actions rp-actions">
+            <button
+              type="button"
+              className="dh-btn dh-btn--ghost"
+              aria-expanded={adjusting}
+              aria-controls="adjust"
+              onClick={() => setAdjusting((a) => !a)}
+            >
+              <Glyph name="edit" size={18} /> Adjust numbers
+            </button>
+            <ShareActions handle={handle} name={name} platform={platform} realPct={realPct} fakePct={fakePct} verdict={verdictWords} tone={tone} />
+          </div>
+        </div>
+      </header>
 
-            <dl className="specs report__specs">
-              <dt>Declared</dt>
-              <dd className="tabular">{report.followersCount.toLocaleString('en-US')} followers</dd>
-              {report.followingCount !== undefined && (<><dt>Following</dt><dd className="tabular">{report.followingCount.toLocaleString('en-US')}</dd></>)}
-              {report.postsCount !== undefined && (<><dt>Posts</dt><dd className="tabular">{report.postsCount.toLocaleString('en-US')}</dd></>)}
-              <dt>Verdict</dt>
-              <dd>{verdictWords}</dd>
+      {/* Result */}
+      <section className="dh-section" aria-labelledby="result-title">
+        <div className="dh-wrap dh-stack dh-stack--lg">
+          {adjusting && (
+            <div id="adjust" className="dh-panel" role="region" aria-labelledby="adjust-title">
+              <div className="dh-panel__head">
+                <h2 id="adjust-title" className="dh-panel__title">Adjust the numbers</h2>
+                <p className="dh-subtle">The result is worked out again from what you enter.</p>
+              </div>
+              <div className="dh-panel__body">
+                <NumbersForm
+                  idPrefix="adjust"
+                  followers={editFollowers}
+                  following={editFollowing}
+                  posts={editPosts}
+                  likes={editLikes}
+                  comments={editComments}
+                  onFollowers={setEditFollowers}
+                  onFollowing={setEditFollowing}
+                  onPosts={setEditPosts}
+                  onLikes={setEditLikes}
+                  onComments={setEditComments}
+                  onSubmit={recalculate}
+                  error={error}
+                  submitLabel="Check again"
+                  onCancel={() => setAdjusting(false)}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="dh-report rp-report">
+            <div className="dh-report__head">
+              <h2 id="result-title" className="dh-panel__title">Result</h2>
+              <p className="dh-report__meta">Estimated from the public numbers on the profile</p>
+            </div>
+
+            <dl className="dh-metrics">
+              <div className="dh-metric">
+                <dt>Real followers</dt>
+                <dd className="dh-metric__value" data-tone="low">{realPct}%</dd>
+                <dd className="rp-metric__note">Estimated share of the audience that behaves like real accounts.</dd>
+              </div>
+              <div className="dh-metric">
+                <dt>Fake followers</dt>
+                <dd className="dh-metric__value" data-tone="high">{fakePct}%</dd>
+                <dd className="rp-metric__note">Estimated share that doesn’t: bots, bought accounts, or people who went quiet.</dd>
+              </div>
+              <div className="dh-metric">
+                <dt>Engagement rate</dt>
+                <dd className="dh-metric__value">{String(report.engagementRate)}</dd>
+                <dd className="rp-metric__note">Likes and comments compared with the follower count.</dd>
+              </div>
+              <div className="dh-metric">
+                <dt>Audience score</dt>
+                <dd className="dh-metric__value">
+                  {report.score}
+                  <span className="dh-metric__unit">/100</span>
+                </dd>
+                <dd className="rp-metric__note">Higher means more of the audience looks real.</dd>
+              </div>
             </dl>
 
-            <div className="report__actions">
-              <button type="button" className="btn btn--line btn--compact" aria-expanded={adjusting} aria-controls="adjust" onClick={() => setAdjusting((a) => !a)}>
-                <Glyph name="edit" size={16} /> Adjust numbers
-              </button>
-              <SharePrint handle={handle} name={name} platform={platform} realPct={realPct} fakePct={fakePct} verdict={verdictWords} />
+            <div className="dh-split" role="img" aria-label={`${realPct}% real followers, ${fakePct}% fake followers`}>
+              <span className="dh-split__real" style={{ width: `${realPct}%` }} />
+              <span className="dh-split__fake" style={{ width: `${fakePct}%` }} />
             </div>
-          </div>
-        </div>
-      </section>
+            {report.suspiciousSpike ? (
+              <p className="rp-growth">
+                <strong>Follower growth:</strong> {report.suspiciousSpike}
+              </p>
+            ) : null}
 
-      {adjusting && (
-        <section id="adjust" className="band band--flush page-grid" aria-labelledby="adjust-title">
-          <div className="report__adjust sheet">
-            <div className="sheet__head">
-              <h2 id="adjust-title" className="sheet__title">Adjust the numbers</h2>
-              <span className="sheet__code">The print re-develops from what you enter</span>
-            </div>
-            <NumbersForm
-              idPrefix="adjust"
-              followers={editFollowers}
-              following={editFollowing}
-              posts={editPosts}
-              onFollowers={setEditFollowers}
-              onFollowing={setEditFollowing}
-              onPosts={setEditPosts}
-              onSubmit={develop}
-              error={error}
-              submitLabel="Check again"
-              onCancel={() => setAdjusting(false)}
-            />
-          </div>
-        </section>
-      )}
-
-      {/* 02 · Readings */}
-      <section className="report__readings band band--tray page-grid" aria-labelledby="readings-title">
-        <Edge frame="02" label="Densitometer readings" />
-        <h2 id="readings-title" className="sr-only">Readings</h2>
-        <div className="readings">
-          <Reading value={realPct} label="Real" tone="developed" note="Estimated share of the audience that behaves like genuine accounts." />
-          <Reading value={fakePct} label="Fake" tone="ghost" note="Estimated share that doesn’t: bots, bought accounts, or people who went quiet." />
-          <Reading value={report.score} unit="/100" label="Score" size="m" note={report.suspiciousSpike} />
-        </div>
-      </section>
-
-      {/* 03 · Enlargements */}
-      <section className="band band--contact band--rule page-grid" aria-labelledby="enlarge-title">
-        <Edge frame="03" label="Enlargements" />
-        <div className="enlargements">
-          <div className="enlargements__head">
-            <h2 id="enlarge-title" className="display-s">Why it was flagged</h2>
-            <p className="text-2">Each risk signal, with what caused it.</p>
-          </div>
-          <ol className="enlargements__row" role="list">
-            {(report.riskSignals || []).map((s, i) => (
-              <li key={i} className="blowup">
-                <span className="blowup__grain" aria-hidden="true" style={{ '--seed': i } as React.CSSProperties} />
-                <span className="blowup__code label">×{(i + 2) * 10} ▸ patch {String.fromCharCode(65 + i)}</span>
-                <p className="blowup__text">{s}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      {/* 04 · Data sheet */}
-      <section className="band page-grid" aria-labelledby="sheet-title">
-        <Edge frame="04" label="Technical data" />
-        <div className="report__sheet sheet">
-          <div className="sheet__head">
-            <h2 id="sheet-title" className="sheet__title">Details</h2>
-            <span className="sheet__code">Publication R-{frame} · {platform}</span>
-          </div>
-          <div className="report__sheet-grid">
-            <div className="report__signals">
-              <h3 className="report__sheet-h">What looks fake</h3>
-              <ul className="signals signals--ghost" role="list">
-                {(report.riskSignals || []).map((s, i) => (
-                  <li key={i}><Glyph name="ghost" size={16} /><span>{s}</span></li>
-                ))}
-              </ul>
-              <h3 className="report__sheet-h">What looks real</h3>
-              <ul className="signals signals--developed" role="list">
-                {(report.verifiedSignals || []).map((s, i) => (
-                  <li key={i}><Glyph name="developed" size={16} /><span>{s}</span></li>
-                ))}
-              </ul>
-            </div>
-            <div className="report__measures">
-              <h3 className="report__sheet-h">Engagement vs. normal range</h3>
-              <TestStrip followers={report.followersCount} rate={rateKnown ? rate : null} />
-              <dl className="specs">
-                <dt>Engagement</dt>
-                <dd className="tabular">{String(report.engagementRate)}</dd>
-                <dt>Follow ratio</dt>
-                <dd className="tabular">{ratio != null ? `${ratio.toFixed(ratio >= 10 ? 0 : 2)} followers per follow` : 'Not shared'}</dd>
-                <dt>Posts</dt>
-                <dd className="tabular">{report.postsCount?.toLocaleString('en-US') ?? 'Not shared'}</dd>
-                <dt>Rate estimate</dt>
-                <dd>
-                  {reach != null ? (
-                    <>
-                      <span className="tabular">{usd(Math.max(10, Math.floor(((reach * cpm) / 1000) * 0.8)))}–{usd(Math.ceil(((reach * cpm) / 1000) * 1.2))}</span>
-                      <span className="report__formula">per sponsored post: engaged reach × ${cpm} CPM for {platform}, ±20%. Niche and negotiation move it.</span>
-                    </>
+            <div className="dh-report__lists">
+              <div>
+                <h3>{flagged ? 'Why it was flagged' : 'Risk signals we checked'}</h3>
+                <ul role="list" className="dh-flags">
+                  {riskSignals.length ? (
+                    riskSignals.map((s, i) => (
+                      <li key={i} data-tone={flagged ? 'high' : undefined}>{s}</li>
+                    ))
                   ) : (
-                    'Needs an engagement figure'
+                    <li>Nothing was flagged.</li>
                   )}
-                </dd>
-              </dl>
+                </ul>
+              </div>
+              <div>
+                <h3>What looks normal</h3>
+                <ul role="list" className="dh-flags">
+                  {verifiedSignals.length ? (
+                    verifiedSignals.map((s, i) => (
+                      <li key={i} data-tone="low">{s}</li>
+                    ))
+                  ) : (
+                    <li>Nothing stood out as normal.</li>
+                  )}
+                </ul>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 05 · Examiner's note */}
-      <section className="band band--tray page-grid" aria-label="Examiner’s note">
-        <Edge frame="05" label="Memo" />
-        <div className="report__memo">
-          <ExaminerNote
-            frame={frame}
-            handle={handle}
+      {/* Details */}
+      <section className="dh-section dh-section--tint" aria-labelledby="details-title">
+        <div className="dh-wrap">
+          <div className="dh-section__head">
+            <h2 id="details-title" className="dh-h2">Details</h2>
+            <p className="dh-sub">The numbers behind the result, and how the engagement rate compares with accounts of the same size.</p>
+          </div>
+          <div className="dh-two dh-two--even">
+            <div className="dh-panel">
+              <div className="dh-panel__head">
+                <h3 className="dh-panel__title">Profile numbers</h3>
+              </div>
+              <div className="dh-panel__body">
+                <dl className="dh-kv">
+                  <div>
+                    <dt>Platform</dt>
+                    <dd>{platform}</dd>
+                  </div>
+                  <div>
+                    <dt>Followers</dt>
+                    <dd className="dh-num">{report.followersCount.toLocaleString('en-US')}</dd>
+                  </div>
+                  <div>
+                    <dt>Following</dt>
+                    <dd className="dh-num">{report.followingCount !== undefined ? report.followingCount.toLocaleString('en-US') : 'Not shared'}</dd>
+                  </div>
+                  <div>
+                    <dt>Posts</dt>
+                    <dd className="dh-num">{report.postsCount?.toLocaleString('en-US') ?? 'Not shared'}</dd>
+                  </div>
+                  <div>
+                    <dt>Followers for each account followed</dt>
+                    <dd className="dh-num">{ratio != null ? (ratio >= 10 ? Math.round(ratio).toLocaleString('en-US') : ratio.toFixed(2)) : 'Not shared'}</dd>
+                  </div>
+                  <div>
+                    <dt>Verdict</dt>
+                    <dd>{verdictWords}</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+
+            <div className="dh-panel">
+              <div className="dh-panel__head">
+                <h3 className="dh-panel__title">Engagement compared with the normal range</h3>
+              </div>
+              <div className="dh-panel__body">
+                <EngagementScale followers={report.followersCount} rate={rateKnown ? rate : null} />
+                <dl className="dh-kv">
+                  <div>
+                    <dt>Engagement rate</dt>
+                    <dd className="dh-num">{String(report.engagementRate)}</dd>
+                  </div>
+                  <div>
+                    <dt>Rate estimate per sponsored post</dt>
+                    <dd className="dh-num">
+                      {reach != null
+                        ? `${usd(Math.max(10, Math.floor(((reach * cpm) / 1000) * 0.8)))} to ${usd(Math.ceil(((reach * cpm) / 1000) * 1.2))}`
+                        : 'Needs an engagement figure'}
+                    </dd>
+                  </div>
+                </dl>
+                {reach != null ? (
+                  <p className="dh-help">
+                    The rate estimate is the engaged audience priced at ${cpm} per thousand for {platform}, give or take 20%.
+                    Niche and negotiation move it.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Summary */}
+      <section className="dh-section" aria-label="Summary">
+        <div className="dh-wrap dh-wrap--narrow">
+          <ReportSummary
             name={name}
             score={report.score}
             realPct={realPct}
             fakePct={fakePct}
             followersLabel={report.followers}
-            riskSignals={report.riskSignals || []}
-            verifiedSignals={report.verifiedSignals || []}
-            examinedAt={report.timestamp || new Date().toISOString()}
+            riskSignals={riskSignals}
+            verifiedSignals={verifiedSignals}
+            flagged={flagged}
+            checkedAt={report.timestamp || new Date().toISOString()}
           />
         </div>
       </section>
 
-      {/* 06 · Related prints */}
-      {related.length > 0 && (
-        <section className="band band--contact band--rule page-grid" aria-labelledby="related-title">
-          <Edge frame="06" label="Related prints" />
-          <div className="report__related">
-            <h2 id="related-title" className="display-s">Related reports</h2>
-            <div className="contact" data-room="dark">
-              <div className="contact__frames">
-                {related.map((r, i) => (
-                  <Link key={r.id} href={`/report/${r.id}`} className="frame">
-                    <span className="frame__img">
-                      <Image src={r.avatar} alt="" width={240} height={240} sizes="(max-width: 48rem) 45vw, 12rem" loading="lazy" />
-                    </span>
-                    <span className="frame__code">
-                      <span>{String(40 + i)} ▸ {platformCode(r.platform)}</span>
-                      <span className={r.fakePct > 50 ? 'text-cyan' : ''}>{r.fakePct}% ghost</span>
-                    </span>
-                    <span className="frame__title">{r.handle}</span>
-                  </Link>
+      {/* Related reports and the standing caveat */}
+      <section className="dh-section dh-section--tint" aria-labelledby={related.length > 0 ? 'related-title' : undefined}>
+        <div className="dh-wrap">
+          {related.length > 0 && (
+            <>
+              <h2 id="related-title" className="dh-h2">Related reports</h2>
+              <ul role="list" className="dh-examples rp-related">
+                {related.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/report/${r.id}`} className="dh-example">
+                      <Avatar src={r.avatar} name={r.handle} />
+                      <span className="dh-example__text">
+                        <span className="dh-example__handle">{r.handle}</span>
+                        <span className="dh-example__meta">{r.platform}</span>
+                      </span>
+                      <Badge tone={fakeTone(r.fakePct)} small>{r.fakePct}% fake</Badge>
+                    </Link>
+                  </li>
                 ))}
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
+              </ul>
+            </>
+          )}
+          <p className="dh-callout rp-caveat">A score is evidence about an audience, not a verdict on a person.</p>
+        </div>
+      </section>
 
       <ReportPageJsonLd handle={cleanHandle} score={report.score} verdict={report.verdict} />
     </article>

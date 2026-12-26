@@ -2,15 +2,14 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Edge } from "@/components/darkroom/Edge";
-import { Glyph } from "@/components/darkroom/Glyph";
-import { GreaseNote } from "@/components/darkroom/Grease";
-import { Reading } from "@/components/darkroom/Reading";
+import { Glyph } from "@/components/Glyph";
+import { Badge } from "@/components/direct/Kit";
 import { ToolOpening } from "@/components/tools/ToolOpening";
+import { parseCount } from "@/lib/audit-engine";
 
 /**
  * Audience tiers and their expected engagement rate. These are the same
- * baselines the examination uses in calculateProfileScore (src/lib/audit-engine.ts),
+ * baselines the profile check uses in calculateProfileScore (src/lib/audit-engine.ts),
  * along with its two cut-offs: under 0.25x the baseline is penalised as
  * "far below", over 3.5x as an unnatural spike. Keep the two in step.
  */
@@ -22,11 +21,11 @@ const TIERS: Array<{
   expected: number;
 }> = [
   { id: "t1", label: "Up to 10K", min: 0, max: 10_000, expected: 2.5 },
-  { id: "t2", label: "10K – 100K", min: 10_000, max: 100_000, expected: 3.2 },
-  { id: "t3", label: "100K – 1M", min: 100_000, max: 1_000_000, expected: 2.0 },
+  { id: "t2", label: "10K to 100K", min: 10_000, max: 100_000, expected: 3.2 },
+  { id: "t3", label: "100K to 1M", min: 100_000, max: 1_000_000, expected: 2.0 },
   {
     id: "t4",
-    label: "1M – 10M",
+    label: "1M to 10M",
     min: 1_000_000,
     max: 10_000_000,
     expected: 1.4,
@@ -64,41 +63,41 @@ function bandsFor(expected: number): Band[] {
   return [
     {
       id: "far",
-      name: "Far under",
+      name: "Very low",
       from: 0,
       to: expected * LOW_CUT,
       verdict:
-        "More than three quarters below the baseline for this audience size. Audiences that never interact look like this: bought, automated, or long gone quiet.",
+        "More than three quarters below the typical rate for this audience size. Audiences that never interact look like this: bought, automated, or long gone quiet.",
     },
     {
       id: "under",
-      name: "Under baseline",
+      name: "Below typical",
       from: expected * LOW_CUT,
       to: expected,
       verdict:
-        "Below the baseline, but inside the range real audiences fall in. Nothing here on its own.",
+        "Below the typical rate, but inside the range real audiences fall in. Not a warning sign on its own.",
     },
     {
       id: "over",
-      name: "Over baseline",
+      name: "Above typical",
       from: expected,
       to: expected * HIGH_CUT,
       verdict:
-        "At or above the baseline and inside the range real audiences fall in.",
+        "At or above the typical rate and inside the range real audiences fall in.",
     },
     {
       id: "spike",
-      name: "Spike",
+      name: "Unusually high",
       from: expected * HIGH_CUT,
       to: expected * HIGH_CUT * 2,
       verdict:
-        "More than three and a half times the baseline. Engagement pods and bought likes tend to land here; so, now and then, does one post that travelled.",
+        "More than three and a half times the typical rate. Engagement pods and bought likes tend to land here. So, now and then, does one post that went viral.",
     },
   ];
 }
 
-/** Position on the strip, 0–1. The four steps are equal width, like a real test strip. */
-function positionOnStrip(
+/** Position on the scale, 0 to 1. The four ranges are drawn at equal width. */
+function positionOnScale(
   rate: number,
   bands: Band[],
 ): { pos: number; index: number; off: boolean } {
@@ -120,7 +119,15 @@ function positionOnStrip(
 
 const fmtRate = (n: number) =>
   (n >= 10 ? n.toFixed(1) : n.toFixed(2)).replace(/\.?0+$/, "") || "0";
-const parseFigure = (s: string) => parseFloat(s.replace(/[,\s_]/g, ""));
+const parseFigure = (s: string) => {
+  const cleaned = s.replace(/[,\s_]/g, "").trim();
+  if (!cleaned) return NaN;
+  if (/[KMB]$/i.test(cleaned) || /\b(?:THOUSAND|MILLION|BILLION)\b/i.test(cleaned)) {
+    const n = parseCount(cleaned);
+    return n > 0 ? n : NaN;
+  }
+  return parseFloat(cleaned);
+};
 
 interface Result {
   rate: number;
@@ -176,238 +183,203 @@ export default function EngagementRatePage() {
 
   const tier = result ? tierFor(result.followers) : null;
   const bands = tier ? bandsFor(tier.expected) : null;
-  const placed = result && bands ? positionOnStrip(result.rate, bands) : null;
+  const placed = result && bands ? positionOnScale(result.rate, bands) : null;
   const band = placed && bands ? bands[placed.index] : null;
   const inRange = band ? band.id === "under" || band.id === "over" : false;
 
   return (
-    <>
+    /* One wrapper, like the homepage, so the old per-section heading reveal in motion.css does not apply. */
+    <div className="tl-page">
       <ToolOpening
-        id="strip-title"
-        frame="E0"
+        id="er-title"
         tool="Engagement rate"
-        glyph="teststrip"
-        variant="strip"
-        title={
-          <>
-            Engagement rate <span className="safe">calculator</span>
-          </>
-        }
-        lede={
-          <>
-            Enter followers, average likes and average comments. We show the
-            normal range for an audience that size and mark where this
-            profile’s rate falls.
-          </>
-        }
-        specs={[
-          ["Takes", "Followers, average likes, average comments"],
-          ["Formula", "(likes + comments) ÷ followers × 100"],
-          ["Benchmarks", "Five audience tiers"],
-        ]}
+        title="Engagement rate calculator"
+        lede="Enter followers, average likes and average comments. You get the engagement rate and see whether it is normal for an audience that size."
       />
 
-      <section
-        className="band band--tray strip-bench page-grid"
-        aria-labelledby="strip-bench-title"
-      >
-        <Edge frame="E1" label="Exposure" />
-        <div className="strip-bench__inner cols">
-          <form className="strip-form" onSubmit={calculate} noValidate>
-            <h2 id="strip-bench-title" className="strip-form__title">
-              Your numbers
-            </h2>
-            <p className="strip-form__intro">
-              Use averages from the last ten to twelve posts. Pinned posts and
-              one-off giveaways skew the figure.
-            </p>
-
-            <NumberField
-              id="er-followers"
-              label="Followers"
-              value={followers}
-              onChange={setFollowers}
-              placeholder="48,210"
-              error={errors.followers}
-            />
-            <div className="strip-form__pair">
-              <NumberField
-                id="er-likes"
-                label="Average likes"
-                value={likes}
-                onChange={setLikes}
-                placeholder="1,200"
-                error={errors.likes}
-              />
-              <NumberField
-                id="er-comments"
-                label="Average comments"
-                value={comments}
-                onChange={setComments}
-                placeholder="45"
-                error={errors.comments}
-              />
-            </div>
-            <button type="submit" className="btn btn--safe btn--wide">
-              <Glyph name="teststrip" size={18} />
-              Calculate
-            </button>
-          </form>
-
-          <div className="strip-result" aria-live="polite">
-            {result && tier && bands && placed && band ? (
-              <>
-                <div className="strip-result__readout">
-                  <Reading
-                    value={fmtRate(result.rate)}
-                    label="Engagement rate"
-                    tone={inRange ? "developed" : "ghost"}
-                    size="l"
-                  />
-                  <div className="strip-result__verdict">
-                    <p className="strip-result__band label">
-                      Step {placed.index + 1} of 4 · {band.name}
-                    </p>
-                    <p>{band.verdict}</p>
-                  </div>
-                </div>
-
-                <figure className="strip" aria-labelledby="strip-caption">
-                  <div className="strip__plate">
-                    <ol className="strip__steps" role="list">
-                      {bands.map((b, i) => (
-                        <li
-                          key={b.id}
-                          className="strip__step"
-                          data-band={b.id}
-                          aria-current={i === placed.index ? "true" : undefined}
-                        >
-                          <span className="strip__step-n label">
-                            {String(i + 1).padStart(2, "0")}
-                          </span>
-                          <span className="strip__step-name">{b.name}</span>
-                          <span className="strip__step-range label">
-                            {i === bands.length - 1
-                              ? `over ${fmtRate(b.from)}%`
-                              : `${fmtRate(b.from)} – ${fmtRate(b.to)}%`}
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                    <div
-                      className="strip__mark"
-                      style={{ "--pos": placed.pos } as React.CSSProperties}
-                      aria-hidden="true"
-                    >
-                      <span className="strip__mark-line" />
-                      <GreaseNote
-                        tone={inRange ? "amber" : "cyan"}
-                        tilt={-6}
-                        className="strip__mark-note"
-                      >
-                        {fmtRate(result.rate)}%{placed.off ? " ▸" : ""}
-                      </GreaseNote>
-                    </div>
-                  </div>
-                  <figcaption id="strip-caption" className="strip__caption">
-                    <span className="label">
-                      Tier {tier.label} · baseline {fmtRate(tier.expected)}%
-                    </span>
-                    <span>
-                      {fmtRate(result.rate)}% lands on step {placed.index + 1},{" "}
-                      {band.name.toLowerCase()}
-                      {placed.off ? ", past the end of the strip" : ""}.
-                    </span>
-                  </figcaption>
-                </figure>
-
-                <p className="strip-result__working">
-                  <span className="label">Working</span>
-                  <code>
-                    ({result.likes.toLocaleString("en-US")} +{" "}
-                    {result.comments.toLocaleString("en-US")}) ÷{" "}
-                    {result.followers.toLocaleString("en-US")} × 100 ={" "}
-                    {result.rate}%
-                  </code>
-                </p>
-              </>
-            ) : (
-              <div className="strip-result__empty">
-                <div className="strip strip--blank" aria-hidden="true">
-                  <ol className="strip__steps" role="list">
-                    {["01", "02", "03", "04"].map((n) => (
-                      <li key={n} className="strip__step">
-                        <span className="strip__step-n label">{n}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-                <div className="state">
-                  <span className="state__mark">
-                    <Glyph name="teststrip" size={28} />
-                  </span>
-                  <div className="state__body">
-                    <p className="state__title">Nothing calculated yet</p>
-                    <p>
-                      Enter the three figures and calculate. The result shows
-                      here, stepped for that audience size.
-                    </p>
-                  </div>
-                </div>
+      <section className="dh-section" aria-labelledby="er-form-title">
+        <div className="dh-wrap">
+          <div className="dh-two dh-two--even">
+            <form className="dh-panel tl-form" onSubmit={calculate} noValidate>
+              <div className="dh-panel__head">
+                <h2 id="er-form-title" className="dh-panel__title">
+                  Your numbers
+                </h2>
               </div>
-            )}
+              <div className="dh-panel__body">
+                <p className="dh-help">
+                  Use averages from the last ten to twelve posts. Pinned posts
+                  and one-off giveaways skew the result.
+                </p>
+                <NumberField
+                  id="er-followers"
+                  label="Followers"
+                  value={followers}
+                  onChange={setFollowers}
+                  placeholder="48,210"
+                  error={errors.followers}
+                />
+                <div className="dh-fields">
+                  <NumberField
+                    id="er-likes"
+                    label="Average likes"
+                    value={likes}
+                    onChange={setLikes}
+                    placeholder="1,200"
+                    error={errors.likes}
+                  />
+                  <NumberField
+                    id="er-comments"
+                    label="Average comments"
+                    value={comments}
+                    onChange={setComments}
+                    placeholder="45"
+                    error={errors.comments}
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="dh-btn dh-btn--primary dh-btn--lg dh-btn--block"
+                >
+                  Calculate
+                </button>
+                <p className="tl-fine">
+                  Formula: (likes + comments) ÷ followers × 100
+                </p>
+              </div>
+            </form>
+
+            <div className="dh-panel">
+              <div className="dh-panel__head">
+                <h2 className="dh-panel__title">Result</h2>
+              </div>
+              <div className="dh-panel__body" aria-live="polite">
+                {result && tier && bands && placed && band ? (
+                  <>
+                    <div className="tl-rate">
+                      <p
+                        className="tl-rate__value"
+                        data-tone={inRange ? "low" : "high"}
+                      >
+                        <span className="sr-only">Engagement rate: </span>
+                        {fmtRate(result.rate)}
+                        <span className="tl-rate__unit">%</span>
+                      </p>
+                      <Badge tone={inRange ? "low" : "high"}>{band.name}</Badge>
+                    </div>
+                    <p className="dh-muted">{band.verdict}</p>
+
+                    <figure className="tl-scale" aria-labelledby="er-caption">
+                      <div className="tl-scale__bar" aria-hidden="true">
+                        <div className="tl-scale__track">
+                          {bands.map((b) => (
+                            <span
+                              key={b.id}
+                              className="tl-scale__seg"
+                              data-band={b.id}
+                            />
+                          ))}
+                        </div>
+                        <span
+                          className="tl-scale__mark"
+                          style={{ "--pos": placed.pos } as React.CSSProperties}
+                        />
+                      </div>
+                      <ol className="tl-ranges" role="list">
+                        {bands.map((b, i) => (
+                          <li
+                            key={b.id}
+                            className="tl-range"
+                            data-band={b.id}
+                            aria-current={
+                              i === placed.index ? "true" : undefined
+                            }
+                          >
+                            <span className="tl-range__name">
+                              <span
+                                className="tl-range__dot"
+                                aria-hidden="true"
+                              />
+                              {b.name}
+                              {i === placed.index ? (
+                                <span className="sr-only">
+                                  {" "}
+                                  (this profile)
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="tl-range__value">
+                              {i === bands.length - 1
+                                ? `over ${fmtRate(b.from)}%`
+                                : `${fmtRate(b.from)}% to ${fmtRate(b.to)}%`}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                      <figcaption id="er-caption">
+                        Audience size {tier.label}, typical rate{" "}
+                        {fmtRate(tier.expected)}%. {fmtRate(result.rate)}% is in
+                        the {band.name.toLowerCase()} range
+                        {placed.off ? ", beyond the end of the scale" : ""}.
+                      </figcaption>
+                    </figure>
+
+                    <p className="tl-working">
+                      How we got it:{" "}
+                      <code>
+                        ({result.likes.toLocaleString("en-US")} +{" "}
+                        {result.comments.toLocaleString("en-US")}) ÷{" "}
+                        {result.followers.toLocaleString("en-US")} × 100 ={" "}
+                        {result.rate}%
+                      </code>
+                    </p>
+                  </>
+                ) : (
+                  <div className="dh-empty">
+                    <p className="dh-empty__title">Nothing calculated yet</p>
+                    <p>
+                      Enter the three numbers and select Calculate. The rate
+                      shows here, with the normal range for that audience size.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       <section
-        className="band band--rebate strip-tiers page-grid"
-        aria-labelledby="strip-tiers-title"
+        className="dh-section dh-section--tint"
+        aria-labelledby="er-tiers-title"
       >
-        <Edge frame="E2" label="Benchmarks" />
-        <div className="strip-tiers__inner cols">
-          <div className="strip-tiers__notes">
-            <h2 id="strip-tiers-title" className="strip-tiers__title">
-              Five <span className="safe">tiers</span>
-            </h2>
-            <p>
-              Larger audiences interact less per head. That is ordinary, not
-              suspicious, so the strip is stepped against the baseline for the
-              profile’s size, not against one number for everyone.
-            </p>
-            <p>
-              The same baselines feed every report. A rate under a quarter of
-              the baseline or over three and a half times it counts against the
-              score. Everything between counts as ordinary.
-            </p>
-            <p className="text-2">
-              Want the whole picture, not just one ratio?{" "}
-              <Link href="/analyze">Run a full fake follower check</Link>.
-            </p>
-          </div>
-          <div className="sheet strip-tiers__sheet">
-            <div className="sheet__head">
-              <span className="sheet__code">
-                Table E2 · expected rate by audience size
-              </span>
-              <span className="sheet__title">Baselines</span>
-            </div>
-            <div className="table-wrap">
-              <table className="datatable">
+        <div className="dh-wrap">
+          <h2 id="er-tiers-title" className="dh-h2">
+            Typical rates by audience size
+          </h2>
+          <p className="dh-sub">
+            Larger audiences interact less per follower. That is normal, not
+            suspicious, so we compare a rate with the typical rate for the
+            profile’s size and not with one number for everyone.
+          </p>
+          <div className="dh-two tl-gap">
+            <div className="dh-tablewrap">
+              <table className="dh-table">
                 <caption className="sr-only">
-                  Expected engagement rate and band edges for each audience tier
+                  Typical engagement rate and the very low and unusually high
+                  cut-offs for each audience size
                 </caption>
                 <thead>
                   <tr>
                     <th scope="col">Followers</th>
-                    <th scope="col" className="num">
-                      Baseline
+                    <th scope="col" className="is-num">
+                      Typical rate
                     </th>
-                    <th scope="col" className="num">
-                      Far under below
+                    <th scope="col" className="is-num">
+                      Very low below
                     </th>
-                    <th scope="col" className="num">
-                      Spike above
+                    <th scope="col" className="is-num">
+                      Unusually high above
                     </th>
                   </tr>
                 </thead>
@@ -416,16 +388,13 @@ export default function EngagementRatePage() {
                     <tr
                       key={t.id}
                       aria-current={tier?.id === t.id ? "true" : undefined}
-                      className="strip-tiers__row"
                     >
-                      <th scope="row" className="mono">
-                        {t.label}
-                      </th>
-                      <td className="num">{fmtRate(t.expected)}%</td>
-                      <td className="num text-cyan">
+                      <th scope="row">{t.label}</th>
+                      <td className="is-num">{fmtRate(t.expected)}%</td>
+                      <td className="is-num dh-bad">
                         {fmtRate(t.expected * LOW_CUT)}%
                       </td>
-                      <td className="num text-cyan">
+                      <td className="is-num dh-bad">
                         {fmtRate(t.expected * HIGH_CUT)}%
                       </td>
                     </tr>
@@ -433,10 +402,22 @@ export default function EngagementRatePage() {
                 </tbody>
               </table>
             </div>
+            <div className="dh-card">
+              <h3>How reports use these</h3>
+              <p>
+                The same typical rates feed every report. A rate under a quarter
+                of the typical rate, or over three and a half times it, counts
+                against the score. Everything in between counts as normal.
+              </p>
+              <p>Want the whole picture, not just one ratio?</p>
+              <Link href="/analyze" className="dh-btn dh-btn--ghost">
+                Run a full fake follower check
+              </Link>
+            </div>
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }
 
@@ -456,16 +437,13 @@ function NumberField({
   error?: string;
 }) {
   return (
-    <div className="field strip-field">
-      <label className="field__label" htmlFor={id}>
-        <span>{label}</span>
-        <span className="req" aria-hidden="true">
-          Required
-        </span>
+    <div className="dh-field">
+      <label className="dh-field__label" htmlFor={id}>
+        {label}
       </label>
       <input
         id={id}
-        className="input strip-field__input"
+        className="dh-input"
         type="text"
         inputMode="decimal"
         autoComplete="off"
@@ -477,7 +455,7 @@ function NumberField({
         aria-describedby={error ? `${id}-error` : undefined}
       />
       {error ? (
-        <p id={`${id}-error`} className="field__error">
+        <p id={`${id}-error`} className="dh-error tl-error">
           <Glyph name="warning" size={16} />
           {error}
         </p>

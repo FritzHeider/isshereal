@@ -1,37 +1,30 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Edge } from '@/components/darkroom/Edge';
-import { Glyph } from '@/components/darkroom/Glyph';
-import { GreaseCross } from '@/components/darkroom/Grease';
 
 export const metadata: Metadata = {
   title: 'Page not found',
-  description: 'Nothing was ever printed at this address.',
+  description: 'There is nothing at this address. The link may be old, or there may be a typo.',
 };
 
 export default function NotFound() {
   return (
-    <section className="nf band band--tray page-grid" aria-labelledby="nf-title">
-      <Edge frame="404" label="Page not found" />
-      <div className="nf__inner">
-        <div className="nf__strip contact" data-room="dark" aria-hidden="true">
-          <div className="nf__frames">
-            <span className="nf__frame nf__frame--dim"><span className="label">402</span></span>
-            <span className="nf__frame nf__frame--dim"><span className="label">403</span></span>
-            <span className="nf__frame nf__frame--blank">
-              <GreaseCross />
-              <span className="label">404</span>
-            </span>
-            <span className="nf__frame nf__frame--dim"><span className="label">405</span></span>
-          </div>
-        </div>
-        <div className="nf__copy">
-          <p className="label text-safe">Error 404</p>
-          <h1 id="nf-title" className="display-l">Page not <span className="ghost">found.</span></h1>
-          <p className="lede">There is nothing at this address. The link may be old, or there may be a typo.</p>
-          <div className="nf__actions">
-            <Link href="/analyze" className="btn btn--safe">Check a profile <Glyph name="arrow-right" size={18} /></Link>
-            <Link href="/" className="btn btn--line">Back to the homepage</Link>
+    <section className="dh-section" aria-labelledby="nf-title">
+      <div className="dh-wrap dh-wrap--narrow">
+        <div className="docs-status">
+          <p className="docs-status__code" aria-hidden="true">
+            404
+          </p>
+          <h1 id="nf-title">Page not found</h1>
+          <p className="docs-status__text">
+            There is nothing at this address. The link may be old, or there may be a typo.
+          </p>
+          <div className="docs-status__actions">
+            <Link href="/analyze" className="dh-btn dh-btn--primary">
+              Check a profile
+            </Link>
+            <Link href="/" className="dh-btn dh-btn--ghost">
+              Back to the homepage
+            </Link>
           </div>
         </div>
       </div>

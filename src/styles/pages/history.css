@@ -1,0 +1,94 @@
+/* ==========================================================================
+   Your past checks (/history). Search-first design: built on the shared kit
+   in direct.css and kit.css; only the list of saved checks is defined here
+   (prefix hx-).
+   ========================================================================== */
+
+@layer components {
+  /* ---------- Count and clear-all bar ---------- */
+  .hx-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+  .hx-bar__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .hx-bar__title { font-size: 1.375rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+  .hx-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 16px; }
+  .hx-search { flex: 1 1 240px; max-width: 340px; }
+  .dh .hx-notice { min-height: 0; margin-top: 12px; font-size: .9375rem; font-weight: 600; color: var(--dh-good); }
+  .dh .hx-notice:empty { margin-top: 0; }
+
+  .hx-confirm, .hx-error { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+  .hx-confirm h3 { font-size: 1.0625rem; color: inherit; }
+  .hx-confirm .dh-row { padding-top: 4px; }
+
+  /* ---------- The list ---------- */
+  .dh .hx-list {
+    display: flex; flex-direction: column; margin-top: 20px; padding: 0; list-style: none;
+    border: 1px solid var(--dh-line); border-radius: var(--dh-radius); background: #ffffff; overflow: hidden;
+  }
+  .hx-notice ~ .dh-empty { margin-top: 20px; }
+  .hx-row {
+    display: grid; align-items: center; gap: 12px 24px; padding: 16px 20px;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, 1fr) minmax(0, .9fr) auto;
+    grid-template-areas: "who date pct verdict actions";
+    border-bottom: 1px solid var(--dh-line);
+  }
+  .hx-row:last-child { border-bottom: 0; }
+  .hx-row:hover { background: #fbfcfe; }
+
+  .hx-who { grid-area: who; display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .hx-who__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .hx-handle {
+    font-weight: 700; color: var(--dh-ink); text-decoration: none;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .hx-handle:hover { color: var(--dh-accent); text-decoration: underline; }
+  .hx-meta { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: .8125rem; color: var(--dh-subtle); }
+  .hx-meta svg { flex: none; }
+  .hx-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .hx-date { grid-area: date; display: flex; flex-direction: column; font-size: .875rem; color: var(--dh-text); }
+  .hx-label { font-size: .8125rem; color: var(--dh-subtle); }
+
+  .hx-pct { grid-area: pct; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .hx-pct__text { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: .875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hx-split { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--dh-line); }
+  .hx-split__real { background: var(--dh-good); }
+  .hx-split__fake { background: var(--dh-bad); }
+
+  .hx-verdict { grid-area: verdict; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .hx-score { font-size: .8125rem; color: var(--dh-subtle); font-variant-numeric: tabular-nums; }
+
+  .hx-actions { grid-area: actions; display: flex; gap: 8px; }
+  .hx-btn { padding: 0 16px; font-size: .9375rem; }
+
+  /* Loading rows */
+  .hx-row--loading { grid-template-columns: 48px minmax(0, 1fr); grid-template-areas: none; }
+  .hx-row--loading:hover { background: transparent; }
+  .hx-skeleton--avatar { width: 48px; height: 48px; border-radius: 50%; }
+  .hx-skeleton--line { height: 16px; max-width: 420px; }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 1040px) {
+    .hx-row {
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+      grid-template-areas:
+        "who  pct  verdict"
+        "date date actions";
+    }
+    .hx-date { flex-direction: row; gap: 6px; align-items: baseline; }
+    .hx-actions { justify-content: flex-end; }
+  }
+  @media (max-width: 640px) {
+    .hx-row {
+      padding: 16px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "who     verdict"
+        "pct     pct"
+        "date    date"
+        "actions actions";
+    }
+    .hx-verdict { align-items: flex-end; }
+    .hx-pct__text { justify-content: flex-start; gap: 2px 16px; }
+    .hx-actions .hx-btn { flex: 1 1 0; }
+    .hx-bar .dh-btn { flex: 1 1 100%; }
+  }
+}

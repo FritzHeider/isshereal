@@ -1,58 +1,32 @@
-/* Analyze (the loading bench). Darkroom composition for this route; tokens only. */
+/* ==========================================================================
+   Check a profile (/analyze). Built from the shared kit
+   (src/styles/pages/kit.css); only what the kit lacks is here. Prefix an-.
+   ========================================================================== */
 
 @layer components {
+  .an-form .dh-chip { min-height: 44px; }
+  /* Handle input with its "Get numbers" button on the same line. */
+  .an-handle { display: flex; flex-wrap: wrap; gap: 8px; }
+  .an-handle .dh-input { flex: 1 1 220px; width: auto; }
+  .an-handle .dh-btn { min-height: 48px; }
+  .an-quick { display: flex; flex-direction: column; gap: 8px; }
+  .an-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; align-items: end; }
+  .an-numbers .dh-stat { padding: 10px 16px; min-height: 48px; }
 
-  .bench__top { display: grid; gap: var(--space-s); padding-top: var(--space-s); max-width: 60rem; }
-  .bench__title .safe { color: var(--c-safe); }
-  .bench__lede { max-width: 48ch; }
+  /* Side column: status, the submit button, examples. */
+  .an-side { display: flex; flex-direction: column; gap: 16px; }
+  .an-status { display: flex; align-items: flex-start; gap: 12px; }
+  .an-status .dh-spinner { flex: none; margin-top: 2px; }
+  .an-status__title { font-weight: 700; }
+  .an-fine { font-size: .875rem; color: var(--dh-subtle); text-align: center; }
+  .an-examples { display: flex; flex-direction: column; gap: 8px; list-style: none; padding: 0; margin: 0; }
+  button.dh-example { width: 100%; background: #ffffff; text-align: left; cursor: pointer; min-height: 64px; }
+  button.dh-example:hover { background: var(--dh-tint); }
 
-  .bench__layout {
-    display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    gap: var(--space-xl) var(--col-gap);
-    align-items: start;
-    padding-bottom: var(--section-tray);
+  @media (min-width: 861px) {
+    .an-side { position: sticky; top: 88px; }
   }
-  .bench__form { display: grid; gap: var(--space-l); }
-  .bench__group { container-type: inline-size; display: grid; gap: var(--space-s); padding-top: var(--space-m); border-top: var(--bw-heavy) solid var(--c-text); }
-  .bench__legend {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-xs);
-    flex-wrap: wrap;
-    padding: 0;
-    margin-bottom: var(--space-xs);
-    font-family: var(--font-display);
-    font-weight: 800;
-    text-transform: uppercase;
-    font-size: var(--step-2);
-    line-height: var(--lh-2);
-    letter-spacing: var(--tr-2);
-  }
-  .bench__optional { font-family: var(--font-text); text-transform: none; font-weight: 400; font-size: var(--step--1); letter-spacing: 0; font-style: italic; }
-  .bench__platforms { padding-top: var(--space-2xs); border-top: var(--bw-hair) dashed var(--c-line); }
-  .bench__quick { display: grid; gap: var(--space-2xs); }
-  .bench__quick .chip { text-transform: none; letter-spacing: 0.02em; }
-
-  .bench__numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-s); align-items: end; }
-  .bench__er { grid-column: span 1; padding: var(--space-xs) 0 0.2rem; border-top: var(--bw-hair) solid var(--c-line); }
-  @container (max-width: 34rem) {
-    .bench__numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .bench__er { grid-column: 1 / -1; }
-  }
-
-  .bench__side { position: sticky; top: calc(var(--space-3xl) + env(safe-area-inset-top, 0px)); display: grid; gap: var(--space-m); }
-  .bench__tray { display: grid; gap: var(--space-s); padding: var(--space-s); background: var(--c-tray); border-radius: var(--radius-2); box-shadow: var(--shadow-tray); }
-  .bench__go { min-height: 3.5rem; font-size: var(--step-0); }
-  .bench__fine { font-size: var(--step--1); color: var(--c-text-2); }
-  .bench__examples { display: grid; gap: var(--space-s); }
-  .bench__frames { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); }
-  .bench__frames .frame__title { font-size: var(--step--2); }
-
-  @media (max-width: 56rem) {
-    .bench__layout { grid-template-columns: minmax(0, 1fr); }
-    /* On phones the tray and the button follow the form, and the examples come first */
-    .bench__side { position: static; display: contents; }
-    .bench__examples { order: -1; }
+  @media (max-width: 640px) {
+    .an-handle .dh-btn { flex: 1 1 100%; }
   }
 }

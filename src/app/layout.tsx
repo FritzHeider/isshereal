@@ -53,30 +53,20 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-54X32QDS" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`,
+          }}
+        />
       </head>
       <body>
         <a href="#main" className="skip-link">Skip to main content</a>
-        <svg className="sr-only" aria-hidden="true" focusable="false">
-          <defs>
-            {/* Silver grain for enlargements: breaks up flat cells like real emulsion */}
-            <filter id="silver-grain" x="0" y="0" width="100%" height="100%">
-              <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="5063" result="noise" />
-              <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.8 1.3" result="mask" />
-              <feComposite in="SourceGraphic" in2="mask" operator="in" />
-            </filter>
-            {/* Grease pencil: wax drags and breaks at the edges */}
-            <filter id="grease-wax" x="-5%" y="-10%" width="110%" height="120%">
-              <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="12" result="t" />
-              <feDisplacementMap in="SourceGraphic" in2="t" scale="1.6" result="d" />
-              <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="1" seed="3" result="s" />
-              <feColorMatrix in="s" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2 1.75" result="holes" />
-              <feComposite in="d" in2="holes" operator="in" />
-            </filter>
-          </defs>
-        </svg>
         <ThemeProvider>
           <DirectHeader />
-          <main id="main" tabIndex={-1}>{children}</main>
+          <main id="main" tabIndex={-1} className="dh">{children}</main>
           <DirectFooter />
           <ToastContainer />
         </ThemeProvider>

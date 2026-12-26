@@ -2,10 +2,10 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Compare profiles',
-  description: 'Two profiles side by side, with real share, fake share, score and engagement read down the middle and the gap marked on each.',
+  description: 'Put two profiles side by side. See real followers, fake followers, score and engagement rate for each, and which one is ahead.',
   openGraph: {
     title: 'Compare profiles · isshereal.com',
-    description: 'Two profiles side by side, with real share, fake share, score and engagement read down the middle and the gap marked on each.',
+    description: 'Put two profiles side by side. See real followers, fake followers, score and engagement rate for each, and which one is ahead.',
     url: '/tools/compare',
     type: 'website',
   },

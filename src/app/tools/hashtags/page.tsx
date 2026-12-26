@@ -1,10 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Edge } from '@/components/darkroom/Edge';
-import { Glyph, type GlyphName } from '@/components/darkroom/Glyph';
-import { GreaseNote } from '@/components/darkroom/Grease';
-import { Reading } from '@/components/darkroom/Reading';
+import { Glyph } from '@/components/Glyph';
+import { Badge, Stat, type Tone } from '@/components/direct/Kit';
 import { ToolOpening } from '@/components/tools/ToolOpening';
 import {
   INSTAGRAM_TAG_LIMIT,
@@ -17,18 +15,16 @@ import {
 const CLASS_WORD: Record<TagClass, string> = {
   ghost: 'Bait',
   broken: 'Won’t link',
-  saturated: 'Saturated',
+  saturated: 'Too broad',
   specific: 'Specific',
 };
 
-const CLASS_GLYPH: Record<TagClass, GlyphName> = {
-  ghost: 'ghost',
-  broken: 'warning',
-  saturated: 'minus',
-  specific: 'developed',
+const CLASS_TONE: Record<TagClass, Tone> = {
+  ghost: 'high',
+  broken: 'mid',
+  saturated: 'mid',
+  specific: 'low',
 };
-
-const pad = (n: number) => String(n).padStart(2, '0');
 
 export default function HashtagPage() {
   const [tags, setTags] = useState('#fitness #lifestyle #followforfollow #explorepage #instadaily');
@@ -40,7 +36,7 @@ export default function HashtagPage() {
     const r = readSleeve(tags);
     if (r.total === 0) {
       setReading(null);
-      setError('No hashtags found. Separate them with spaces or commas; the # is optional.');
+      setError('No hashtags found. Separate them with spaces or commas. The # is optional.');
       document.getElementById('sleeve-tags')?.focus();
       return;
     }
@@ -51,257 +47,219 @@ export default function HashtagPage() {
   const over = reading ? reading.total - INSTAGRAM_TAG_LIMIT : 0;
 
   return (
-    <>
+    /* One wrapper, like the homepage, so the old per-section heading reveal in motion.css does not apply. */
+    <div className="tl-page">
       <ToolOpening
-        id="sleeve-title"
-        frame="H0"
+        id="hashtags-title"
         tool="Hashtag checker"
-        glyph="sleeve"
-        variant="sleeve"
-        title={
-          <>
-            Hashtag <span className="safe">checker</span>
-          </>
-        }
-        lede={
-          <>
-            Each hashtag is checked on its own, with its readings next to it.
-            Tags that trade follows for follows are flagged as <em>bait</em>.
-          </>
-        }
-        specs={[
-          ['Takes', 'Up to a caption’s worth of hashtags'],
-          ['Reads', 'Spam patterns, breadth, linking'],
-          ['Does not read', 'Live reach or restrictions'],
-        ]}
+        title="Hashtag checker"
+        lede="Paste the hashtags from a caption. Each one is checked on its own: tags that trade follows for follows are flagged as bait, and tags that are too broad or will not link are marked."
       />
 
-      <section className="band band--contact sleeve-bench page-grid" aria-labelledby="sleeve-bench-title">
-        <Edge frame="H1" label="Loading the sleeve" />
-        <div className="sleeve-bench__inner cols">
-          <form className="sleeve-form" onSubmit={handleAnalyze} noValidate>
-            <h2 id="sleeve-bench-title" className="sleeve-form__title">
-              Tags to file
-            </h2>
-            <div className="field">
-              <label className="field__label" htmlFor="sleeve-tags">
-                <span>Hashtags, space or comma separated</span>
-              </label>
-              <textarea
-                id="sleeve-tags"
-                className="textarea sleeve-form__text"
-                rows={5}
-                value={tags}
-                onChange={(e) => {
-                  setTags(e.target.value);
-                  if (error) setError('');
-                }}
-                spellCheck={false}
-                autoCapitalize="none"
-                autoCorrect="off"
-                required
-                aria-invalid={error ? 'true' : undefined}
-                aria-describedby={error ? 'sleeve-tags-error' : 'sleeve-tags-hint'}
-              />
-              {error ? (
-                <p id="sleeve-tags-error" className="field__error">
-                  <Glyph name="warning" size={16} />
-                  {error}
-                </p>
-              ) : (
-                <p id="sleeve-tags-hint" className="field__hint">
-                  Paste a caption’s tag block as it is. Repeats are filed once.
-                </p>
-              )}
-            </div>
-            <button type="submit" className="btn btn--safe">
-              <Glyph name="sleeve" size={18} />
-              Check hashtags
-            </button>
-          </form>
-
-          <div className="sleeve-tally" aria-live="polite">
-            {reading ? (
-              <>
-                <div className="sleeve-tally__readings">
-                  <Reading value={reading.total} unit="" label="Filed" size="m" />
-                  <Reading value={reading.counts.specific} unit="" label="Specific" tone="developed" size="m" />
-                  <Reading value={reading.counts.ghost} unit="" label="Bait" tone="ghost" size="m" />
-                  <Reading value={reading.counts.saturated + reading.counts.broken} unit="" label="Weak" size="m" note="Saturated or won’t link" />
-                </div>
-                {over > 0 ? (
-                  <p className="sleeve-tally__notice">
-                    <Glyph name="warning" size={16} />
-                    {reading.total} tags. Instagram stops at {INSTAGRAM_TAG_LIMIT} per post, so the caption won’t
-                    post until {over} {over === 1 ? 'is' : 'are'} removed.
-                  </p>
-                ) : null}
-                {reading.duplicates.length > 0 ? (
-                  <p className="sleeve-tally__dupes">
-                    <span className="label">Filed once</span> {reading.duplicates.join(' ')}
-                  </p>
-                ) : null}
-              </>
-            ) : (
-              <div className="sleeve-tally__idle">
-                <p className="label">Tally</p>
-                <p>
-                  Counts appear here once the tags are checked: how many are specific, how many are bait, and how
-                  many are too broad to help.
-                </p>
+      <section className="dh-section" aria-labelledby="hashtags-form-title">
+        <div className="dh-wrap">
+          <div className="dh-two dh-two--even">
+            <form className="dh-panel tl-form" onSubmit={handleAnalyze} noValidate>
+              <div className="dh-panel__head">
+                <h2 id="hashtags-form-title" className="dh-panel__title">
+                  Your hashtags
+                </h2>
               </div>
-            )}
+              <div className="dh-panel__body">
+                <div className="dh-field">
+                  <label className="dh-field__label" htmlFor="sleeve-tags">
+                    Hashtags, separated by spaces or commas
+                  </label>
+                  <textarea
+                    id="sleeve-tags"
+                    className="dh-textarea"
+                    rows={5}
+                    value={tags}
+                    onChange={(e) => {
+                      setTags(e.target.value);
+                      if (error) setError('');
+                    }}
+                    spellCheck={false}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    required
+                    aria-invalid={error ? 'true' : undefined}
+                    aria-describedby={error ? 'sleeve-tags-error' : 'sleeve-tags-hint'}
+                  />
+                  {error ? (
+                    <p id="sleeve-tags-error" className="dh-error tl-error">
+                      <Glyph name="warning" size={16} />
+                      {error}
+                    </p>
+                  ) : (
+                    <p id="sleeve-tags-hint" className="dh-help">
+                      Paste a caption’s hashtags as they are. Repeats are counted once.
+                    </p>
+                  )}
+                </div>
+                <div className="tl-actions">
+                  <button type="submit" className="dh-btn dh-btn--primary dh-btn--lg">
+                    Check hashtags
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            <div className="dh-panel">
+              <div className="dh-panel__head">
+                <h2 className="dh-panel__title">Summary</h2>
+              </div>
+              <div className="dh-panel__body" aria-live="polite">
+                {reading ? (
+                  <>
+                    <div className="dh-stats tl-stats">
+                      <Stat small label="Hashtags" value={reading.total} />
+                      <Stat small label="Specific" value={reading.counts.specific} tone="low" />
+                      <Stat small label="Bait" value={reading.counts.ghost} tone={reading.counts.ghost > 0 ? 'high' : undefined} />
+                      <Stat
+                        small
+                        label="Weak"
+                        value={reading.counts.saturated + reading.counts.broken}
+                        note="Too broad or won’t link"
+                      />
+                    </div>
+                    {over > 0 ? (
+                      <p className="dh-callout" data-tone="mid">
+                        {reading.total} hashtags. Instagram stops at {INSTAGRAM_TAG_LIMIT} per post, so the caption won’t
+                        post until {over} {over === 1 ? 'is' : 'are'} removed.
+                      </p>
+                    ) : null}
+                    {reading.duplicates.length > 0 ? (
+                      <p className="tl-dupes">
+                        <strong>Repeats counted once:</strong> {reading.duplicates.join(' ')}
+                      </p>
+                    ) : null}
+                  </>
+                ) : (
+                  <div className="dh-empty">
+                    <p className="dh-empty__title">Nothing checked yet</p>
+                    <p>
+                      Counts appear here once you check: how many hashtags are specific, how many are bait, and how many
+                      are too broad to help.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="band band--tray sleeve-band page-grid" aria-labelledby="sleeve-box-title">
-        <Edge frame="H2" label={reading ? `${pad(reading.total)} strips` : 'No hashtags yet'} />
-        <div className="sleeve-band__inner">
-          <h2 id="sleeve-box-title" className="sleeve-band__title">
-            Your <span className="safe">hashtags</span>
+      <section className="dh-section dh-section--tint" aria-labelledby="hashtags-results-title">
+        <div className="dh-wrap">
+          <h2 id="hashtags-results-title" className="dh-h2">
+            {reading ? `Results for ${reading.total} hashtag${reading.total === 1 ? '' : 's'}` : 'Results'}
           </h2>
-          <div className="sleeve">
-            <p className="sleeve__label label" aria-hidden="true">
-              <span>Hashtag results</span>
-              <span>ISSHEREAL 5063</span>
-            </p>
+          <div className="tl-gap">
             {reading ? (
-              <ol className="sleeve__pockets" role="list">
+              <ol className="tl-tags" role="list">
                 {reading.tags.map((t) => (
-                  <Strip key={t.tag} t={t} />
+                  <TagCard key={t.tag} t={t} />
                 ))}
               </ol>
             ) : (
-              <div className="sleeve__empty">
-                <ol className="sleeve__pockets sleeve__pockets--blank" role="list" aria-hidden="true">
-                  {[1, 2, 3].map((n) => (
-                    <li key={n} className="sleeve-strip sleeve-strip--blank">
-                      <span className="sleeve-strip__n label">{pad(n)}</span>
-                    </li>
-                  ))}
-                </ol>
-                <div className="state">
-                  <span className="state__mark">
-                    <Glyph name="sleeve" size={28} />
-                  </span>
-                  <div className="state__body">
-                    <p className="state__title">No hashtags yet</p>
-                    <p>File the tags above. Each one takes a pocket, in the order it appears in the caption.</p>
-                  </div>
-                </div>
+              <div className="dh-empty">
+                <p className="dh-empty__title">No hashtags yet</p>
+                <p>Check your hashtags above. Each one gets a card here, in the order it appears in the caption.</p>
               </div>
             )}
           </div>
         </div>
       </section>
 
-      <section className="band band--rule sleeve-notes page-grid" aria-labelledby="sleeve-notes-title">
-        <Edge frame="H3" label="How a strip is read" />
-        <div className="sleeve-notes__inner cols">
-          <h2 id="sleeve-notes-title" className="sleeve-notes__title">
-            How a strip <span className="safe">is read</span>
+      <section className="dh-section" aria-labelledby="hashtags-notes-title">
+        <div className="dh-wrap">
+          <h2 id="hashtags-notes-title" className="dh-h2">
+            What each label means
           </h2>
-          <dl className="sleeve-notes__rules">
-            <div>
-              <dt>
-                <Glyph name="ghost" size={18} className="text-cyan" />
-                Bait
-              </dt>
-              <dd>
-                The tag matches a known engagement-bait tag or the x-for-x pattern behind them, like
-                #like4like. These attract accounts that follow back and never look again.
-              </dd>
+          <div className="dh-grid dh-grid--4">
+            <div className="dh-card">
+              <h3>
+                <Badge small tone="high">Bait</Badge>
+              </h3>
+              <p>
+                The hashtag matches a known engagement-bait tag or the trade pattern behind them, like #like4like. These
+                attract accounts that follow back and never look again.
+              </p>
             </div>
-            <div>
-              <dt>
-                <Glyph name="warning" size={18} />
-                Won’t link
-              </dt>
-              <dd>
-                A hashtag stops at the first hyphen, apostrophe or other punctuation. #self-care links #self.
-              </dd>
+            <div className="dh-card">
+              <h3>
+                <Badge small tone="mid">Won’t link</Badge>
+              </h3>
+              <p>A hashtag stops at the first hyphen, apostrophe or other punctuation. #self-care links as #self.</p>
             </div>
-            <div>
-              <dt>
-                <Glyph name="minus" size={18} />
-                Saturated
-              </dt>
-              <dd>The tag is on a fixed list of the broadest tags in use, where a new post is buried within minutes.</dd>
+            <div className="dh-card">
+              <h3>
+                <Badge small tone="mid">Too broad</Badge>
+              </h3>
+              <p>
+                The hashtag is on a fixed list of the broadest tags in use, where a new post is buried within minutes.
+              </p>
             </div>
-            <div>
-              <dt>
-                <Glyph name="developed" size={18} className="text-amber" />
-                Specific
-              </dt>
-              <dd>None of the above. Specific tags are the ones people actually search.</dd>
+            <div className="dh-card">
+              <h3>
+                <Badge small tone="low">Specific</Badge>
+              </h3>
+              <p>None of the above. Specific hashtags are the ones people actually search.</p>
             </div>
-          </dl>
-          <p className="sleeve-notes__caveat">
-            The checker reads the text of each tag and nothing else. It does not ask any platform, so it cannot see
-            how far a tag reaches today or whether one has been restricted. Reach is printed as “not measured” for
-            that reason.
+          </div>
+          <p className="dh-callout tl-gap">
+            The checker reads the text of each hashtag and nothing else. It does not ask any platform, so it cannot see
+            how far a hashtag reaches today or whether one has been restricted. That is why reach shows as “not
+            measured”.
           </p>
         </div>
       </section>
-    </>
+    </div>
   );
 }
 
-function Strip({ t }: { t: TagReading }) {
-  const word = CLASS_WORD[t.cls];
+function TagCard({ t }: { t: TagReading }) {
   return (
-    <li className="sleeve-strip" data-class={t.cls}>
-      <span className="sleeve-strip__n label" aria-hidden="true">
-        {pad(t.n)}
-        {t.cls === 'ghost' ? 'G' : 'A'}
-      </span>
-      <p className="sleeve-strip__tag">
-        <span className="sr-only">Tag {t.n}: </span>
-        <span className="sleeve-strip__hash" aria-hidden="true">#</span>
-        {t.cls === 'broken' && t.links ? (
-          <>
-            <span>{t.links}</span>
-            <span className="sleeve-strip__dead">{t.tag.slice(t.links.length)}</span>
-          </>
-        ) : (
-          t.tag
-        )}
-        {t.cls === 'ghost' ? (
-          <GreaseNote tone="cyan" tilt={-6} className="sleeve-strip__mark">
-            Bait
-          </GreaseNote>
-        ) : null}
+    <li className="tl-tagcard">
+      <div className="tl-tagcard__head">
+        <p className="tl-tagcard__name">
+          <span className="sr-only">Hashtag {t.n}: </span>#
+          {t.cls === 'broken' && t.links ? (
+            <>
+              <span>{t.links}</span>
+              <span className="tl-tagcard__dead">{t.tag.slice(t.links.length)}</span>
+            </>
+          ) : (
+            t.tag
+          )}
+        </p>
+        <Badge small tone={CLASS_TONE[t.cls]}>
+          {CLASS_WORD[t.cls]}
+        </Badge>
+      </div>
+      <p className="tl-tagcard__note">
+        {t.note}
+        {t.spamSignals.length ? <span> Signals: {t.spamSignals.join('; ')}.</span> : null}
       </p>
-      <dl className="sleeve-strip__edge">
+      <dl className="tl-facts">
         <div>
-          <dt>Class</dt>
-          <dd className="sleeve-strip__class">
-            <Glyph name={CLASS_GLYPH[t.cls]} size={14} />
-            {word}
-          </dd>
+          <dt>Spam signals</dt>
+          <dd>{t.spamSignals.length ? t.spamSignals.length : 'None'}</dd>
         </div>
         <div>
-          <dt>Spam</dt>
-          <dd className="tabular">{t.spamSignals.length ? `${t.spamSignals.length} signal${t.spamSignals.length > 1 ? 's' : ''}` : 'none'}</dd>
-        </div>
-        <div>
-          <dt>Breadth</dt>
-          <dd>{t.saturated ? 'broad list' : 'not listed'}</dd>
+          <dt>Broad-tag list</dt>
+          <dd>{t.saturated ? 'On the list' : 'Not listed'}</dd>
         </div>
         <div>
           <dt>Length</dt>
-          <dd className="tabular">{t.length} ch</dd>
+          <dd>{t.length} characters</dd>
         </div>
         <div>
           <dt>Reach</dt>
-          <dd>not measured</dd>
+          <dd>Not measured</dd>
         </div>
       </dl>
-      <p className="sleeve-strip__note">
-        {t.note}
-        {t.spamSignals.length ? <span className="sleeve-strip__signals"> Signals: {t.spamSignals.join('; ')}.</span> : null}
-      </p>
     </li>
   );
 }

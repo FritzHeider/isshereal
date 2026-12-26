@@ -1,0 +1,90 @@
+/* ==========================================================================
+   Docs family: privacy, terms, contact, API docs, 404 and the error page.
+   Everything else on these pages comes from the shared kit
+   (src/styles/pages/direct.css and src/styles/pages/kit.css).
+   ========================================================================== */
+
+@layer components {
+  /* ---------- Text column plus an "On this page" list ---------- */
+  .docs-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .docs-layout--legal { max-width: 1040px; margin-inline: auto; }
+  .docs-main { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+  .docs-main [id] { scroll-margin-top: 88px; }
+
+  .docs-toc { padding: 16px 20px; border: 1px solid var(--dh-line); border-radius: var(--dh-radius); background: #ffffff; }
+  .docs-toc__title { font-size: .9375rem; font-weight: 700; letter-spacing: 0; line-height: 1.3; color: var(--dh-ink); margin-bottom: 4px; }
+  .docs-toc ol { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; }
+  .docs-toc a {
+    display: flex; align-items: center; min-height: 44px; padding-block: 6px;
+    color: var(--dh-muted); font-size: .9375rem; line-height: 1.35; text-decoration: none;
+  }
+  .docs-toc a:hover { color: var(--dh-accent); text-decoration: underline; }
+
+  @media (min-width: 961px) {
+    .docs-layout { grid-template-columns: minmax(0, 1fr) 260px; gap: 48px; align-items: start; }
+    .docs-toc { order: 2; position: sticky; top: 88px; max-height: calc(100vh - 112px); overflow-y: auto; }
+  }
+
+  /* Long-form spacing. The kit's margin reset (.dh p, .dh ul, .dh h2) outranks
+     .dh-prose > * + *, so the rhythm is restated here with enough weight. */
+  .dh .docs-prose > * + * { margin-top: 1em; }
+  .dh .docs-prose > h2 { margin-top: 2em; }
+  .dh .docs-prose > h2 + * { margin-top: .6em; }
+  .dh .docs-prose li > ul, .dh .docs-prose li > ol { margin-top: .4em; }
+
+  /* Headings on these pages show at once. This outranks the scroll-in
+     headline animation that src/styles/motion.css still applies to main h2. */
+  .dh .docs-layout h2, .dh .docs-contact h2 { animation: none; }
+
+  /* ---------- Small headings inside cards, panels and callouts ---------- */
+  .docs-title { font-size: 1.125rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; color: var(--dh-ink); }
+  .docs-summary { display: flex; flex-direction: column; gap: 10px; padding: 20px 24px; }
+  .docs-summary__title { font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; color: inherit; }
+  .docs-summary__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 24px; }
+  .docs-summary__list dt { font-weight: 700; }
+  .docs-summary__list dd { margin: 0; }
+
+  /* ---------- Contact ---------- */
+  .docs-side { display: flex; flex-direction: column; gap: 16px; }
+  .docs-choice { position: relative; min-height: 44px; }
+  .docs-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .docs-choice:has(input:checked) { background: var(--dh-ink); border-color: var(--dh-ink); color: #ffffff; }
+  .docs-choice:has(input:focus-visible) { outline: 3px solid var(--dh-accent); outline-offset: 2px; }
+  .docs-choice:has(input:disabled) { opacity: .55; }
+  .docs-choice:has(input:disabled) input { cursor: not-allowed; }
+  .docs-channels { display: flex; flex-direction: column; }
+  .docs-channels li { display: flex; flex-direction: column; padding-block: 10px; border-bottom: 1px solid var(--dh-line); font-size: .9375rem; }
+  .docs-channels li:first-child { padding-top: 0; }
+  .docs-channels li:last-child { padding-bottom: 0; border-bottom: 0; }
+  .docs-channels strong { color: var(--dh-ink); }
+  .docs-channels a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+  .docs-channels span { color: var(--dh-subtle); font-size: .875rem; }
+  .docs-plain { display: flex; flex-direction: column; gap: 6px; padding-left: 1.25em; color: var(--dh-muted); font-size: .9375rem; }
+  .docs-kv dd { overflow-wrap: anywhere; }
+
+  /* ---------- API docs ---------- */
+  .docs-endpoint { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .docs-panel-text { max-width: none; font-size: 1rem; }
+  .docs-table { min-width: 560px; }
+  .docs-table td { vertical-align: top; }
+  .docs-table td:first-child, .docs-table td.docs-nowrap { white-space: nowrap; }
+  .docs-code-label { font-size: .875rem; font-weight: 600; color: var(--dh-subtle); margin-bottom: 8px; }
+  .docs-code { max-height: 480px; overflow: auto; }
+  .dh .docs-code:focus-visible, .dh .docs-scroll:focus-visible { outline: 3px solid var(--dh-accent); outline-offset: 2px; border-radius: 12px; }
+
+  /* ---------- 404 and error ---------- */
+  .docs-status {
+    display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center;
+    max-width: 560px; margin-inline: auto; padding-block: clamp(24px, 6vw, 64px);
+  }
+  .docs-status__code {
+    font-size: clamp(4.5rem, 3rem + 10vw, 8rem); font-weight: 800; letter-spacing: -0.05em; line-height: 1;
+    color: var(--dh-accent); font-variant-numeric: tabular-nums;
+  }
+  .docs-status__text { color: var(--dh-muted); font-size: 1.0625rem; text-wrap: pretty; }
+  .docs-status__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding-top: 8px; }
+
+  @media (max-width: 760px) {
+    .docs-summary { padding: 16px; }
+  }
+}

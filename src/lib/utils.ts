@@ -17,15 +17,8 @@ export function formatNumber(num: number): string {
   return num.toString();
 }
 
-/** Darkroom verdict tone for a score: developed (genuine), mixed, or ghost (fake). */
-export function scoreTone(score: number): 'developed' | 'mixed' | 'ghost' {
-  if (score >= 75) return 'developed';
-  if (score >= 50) return 'mixed';
-  return 'ghost';
-}
-
-/** The short grease-pencil verdict written on a print's border. */
-export function greaseVerdict(score: number): string {
+/** Short verdict label for a 0 to 100 audience score. */
+export function verdictLabel(score: number): string {
   if (score >= 85) return 'Looks real';
   if (score >= 75) return 'Mostly real';
   if (score >= 50) return 'Partly real';

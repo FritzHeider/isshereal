@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-// ── Rate limiter (sliding window per IP) ──────────────────────────────────
+// ── Rate limiter (sliding window per IP, bounded memory) ──────────────────
 const rateMap = new Map<string, { count: number; resetAt: number }>();
 const RATE_LIMIT = 60;        // requests per window
 const RATE_WINDOW_MS = 60_000; // 1 minute
+const MAX_RATE_ENTRIES = 5000;
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
+  if (rateMap.size > MAX_RATE_ENTRIES) {
+    for (const [k, v] of rateMap) {
+      if (now > v.resetAt) rateMap.delete(k);
+    }
+    if (rateMap.size > MAX_RATE_ENTRIES) rateMap.clear();
+  }
   const entry = rateMap.get(ip);
   if (!entry || now > entry.resetAt) {
     rateMap.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
@@ -26,11 +33,12 @@ const SECURITY_HEADERS: Record<string, string> = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
   'Content-Security-Policy': [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://*.googletagmanager.com https://awebchatbot.blueloke.workers.dev",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https://ui-avatars.com https://*.cdninstagram.com https://*.ytimg.com https://*.tiktokcdn.com blob:",
+    "img-src 'self' data: blob: https://ui-avatars.com https://*.cdninstagram.com https://*.fbcdn.net https://*.ytimg.com https://*.ggpht.com https://*.googleusercontent.com https://*.tiktokcdn.com https://*.tiktokcdn-eu.com https://*.tiktokcdn-us.com https://pbs.twimg.com https://cdn.bsky.app https://*.redd.it https://*.redditstatic.com https://www.google-analytics.com https://*.googletagmanager.com",
     "font-src 'self'",
-    "connect-src 'self' https://www.instagram.com https://www.tiktok.com https://www.youtube.com",
+    "connect-src 'self' https://www.instagram.com https://www.tiktok.com https://www.youtube.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://awebchatbot.blueloke.workers.dev",
+    "frame-src 'self' https://www.googletagmanager.com https://awebchatbot.blueloke.workers.dev",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -38,7 +46,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   ].join('; '),
 };
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // ── Rate-limit API routes ──────────────────────────────────────────────
@@ -62,7 +70,6 @@ export function middleware(request: NextRequest) {
       );
     }
 
-    // Block excessively long query strings (DoS / injection)
     if (request.url.length > 2048) {
       return new NextResponse(
         JSON.stringify({ error: 'Request URI too long' }),
@@ -83,7 +90,6 @@ export function middleware(request: NextRequest) {
     const allowedOrigins = ['https://isshereal.com', 'https://www.isshereal.com'];
 
     if (origin && !allowedOrigins.includes(origin)) {
-      // In development, also allow localhost
       if (!origin.startsWith('http://localhost:')) {
         response.headers.set('Access-Control-Allow-Origin', 'https://isshereal.com');
       }
@@ -95,7 +101,6 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Match all routes except static files and _next internals
     '/((?!_next/static|_next/image|images/|fonts/|og/|favicon.ico).*)',
   ],
 };

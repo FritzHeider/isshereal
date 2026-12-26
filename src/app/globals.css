@@ -1,15 +1,14 @@
 /* isshereal.com stylesheet entry.
    Order matters: tokens.css declares the cascade layer order first. */
 @import "../../design/tokens.css";
-@import "../styles/components.css";
-@import "../styles/atmosphere.css";
-@import "../styles/pages/home.css";
 @import "../styles/pages/direct.css";
+@import "../styles/pages/kit.css";
 @import "../styles/pages/analyze.css";
 @import "../styles/pages/report.css";
 @import "../styles/pages/tools.css";
 @import "../styles/pages/cases.css";
 @import "../styles/pages/library.css";
-@import "../styles/motion.css";
+@import "../styles/pages/history.css";
+@import "../styles/pages/docs.css";
 /* Site-wide direct theme. Unlayered and last on purpose: see the file header. */
 @import "../styles/direct-theme.css";

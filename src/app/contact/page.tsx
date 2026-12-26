@@ -2,26 +2,24 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Edge } from '@/components/darkroom/Edge';
-import { Glyph, type GlyphName } from '@/components/darkroom/Glyph';
-import { Crumbs } from '@/components/library/Crumbs';
+import { PageHead } from '@/components/direct/Kit';
 
 type CategoryId = 'general' | 'api' | 'takedown' | 'support';
 type Field = 'name' | 'email' | 'message';
-type Phase = 'open' | 'sealing' | 'sealed';
+type Phase = 'open' | 'preparing' | 'ready';
 
-const CATEGORIES: { id: CategoryId; label: string; code: string; to: string; hint: string }[] = [
-  { id: 'general', label: 'General question', code: 'GN', to: 'support@isshereal.com', hint: 'Anything about a report or how the site works.' },
-  { id: 'api', label: 'API and limits', code: 'AP', to: 'enterprise@isshereal.com', hint: 'Higher limits or building on the API.' },
-  { id: 'takedown', label: 'Remove a cached report', code: 'RM', to: 'privacy@isshereal.com', hint: 'For profile owners. Include the handle below.' },
-  { id: 'support', label: 'Bug or technical fault', code: 'BG', to: 'support@isshereal.com', hint: 'What you did, what you expected, what happened.' },
+const CATEGORIES: { id: CategoryId; label: string; to: string; hint: string }[] = [
+  { id: 'general', label: 'General question', to: 'support@isshereal.com', hint: 'Anything about a report or how the site works.' },
+  { id: 'api', label: 'API and limits', to: 'enterprise@isshereal.com', hint: 'Higher limits or building on the API.' },
+  { id: 'takedown', label: 'Remove a cached report', to: 'privacy@isshereal.com', hint: 'For profile owners. Include the handle below.' },
+  { id: 'support', label: 'Bug or technical fault', to: 'support@isshereal.com', hint: 'What you did, what you expected, what happened.' },
 ];
 
-const CHANNELS: { glyph: GlyphName; title: string; address: string; note: string }[] = [
-  { glyph: 'mail', title: 'General support', address: 'support@isshereal.com', note: 'Reports, results, bugs.' },
-  { glyph: 'code', title: 'API and partnerships', address: 'enterprise@isshereal.com', note: 'Limits and integrations.' },
-  { glyph: 'warning', title: 'Security disclosures', address: 'security@isshereal.com', note: 'Vulnerabilities, privately.' },
-  { glyph: 'file', title: 'Privacy and legal', address: 'privacy@isshereal.com', note: 'GDPR and CCPA requests.' },
+const CHANNELS: { title: string; address: string; note: string }[] = [
+  { title: 'General support', address: 'support@isshereal.com', note: 'Reports, results, bugs.' },
+  { title: 'API and partnerships', address: 'enterprise@isshereal.com', note: 'Limits and integrations.' },
+  { title: 'Security disclosures', address: 'security@isshereal.com', note: 'Vulnerabilities, privately.' },
+  { title: 'Privacy and legal', address: 'privacy@isshereal.com', note: 'GDPR and CCPA requests.' },
 ];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -58,7 +56,7 @@ export default function ContactPage() {
   const [attempted, setAttempted] = useState(false);
   const [phase, setPhase] = useState<Phase>('open');
   const [reference, setReference] = useState('');
-  const [sealedAt, setSealedAt] = useState<Date | null>(null);
+  const [preparedAt, setPreparedAt] = useState<Date | null>(null);
 
   const refs = {
     name: useRef<HTMLInputElement>(null),
@@ -76,7 +74,7 @@ export default function ContactPage() {
   }, []);
 
   useEffect(() => {
-    if (phase === 'sealed') receiptRef.current?.focus();
+    if (phase === 'ready') receiptRef.current?.focus();
   }, [phase]);
 
   /** After the first attempt, re-check a field as soon as it changes. */
@@ -96,13 +94,13 @@ export default function ContactPage() {
       refs[first].current?.focus();
       return;
     }
-    // The form has no server endpoint yet: sealing happens in the browser,
-    // and the receipt hands the letter to the visitor's mail app.
-    setPhase('sealing');
+    // The form has no server endpoint yet: the message is prepared in the
+    // browser, and the next step hands it to the visitor's mail app.
+    setPhase('preparing');
     timer.current = setTimeout(() => {
       setReference(makeReference());
-      setSealedAt(new Date());
-      setPhase('sealed');
+      setPreparedAt(new Date());
+      setPhase('ready');
     }, 600);
   };
 
@@ -130,296 +128,303 @@ export default function ContactPage() {
   })();
 
   const errorCount = Object.values(errors).filter(Boolean).length;
-  const busy = phase === 'sealing';
+  const busy = phase === 'preparing';
 
   return (
-    <article className="envelope-page">
-      {/* 01 · Address */}
-      <section className="band page-grid envelope-head" aria-labelledby="contact-title">
-        <Edge frame="01" label="Envelope" />
-        <Crumbs trail={[{ label: 'Home', href: '/' }, { label: 'Contact' }]} />
-        <div className="cols envelope-head__grid">
-          <div className="head envelope-head__title">
-            <p className="head__kicker label">Contact</p>
-            <h1 id="contact-title">
-              Contact <span className="text-safe">us</span>
-            </h1>
-          </div>
-          <p className="head__lede envelope-head__lede">
-            Questions about a report, a cached report you want taken down, API limits or a fault you found. Fill in
-            the envelope and we’ll read every word. If the answer is in a report, the{' '}
-            <Link href="/analyze">tray</Link> is faster.
-          </p>
-        </div>
-      </section>
+    <>
+      <PageHead
+        id="contact-title"
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Contact' }]}
+        title="Contact us"
+        lede={
+          <>
+            Questions about a report, a cached report you want removed, API limits or a bug you found. Fill in the
+            form and we will read every word. If the answer is in a report,{' '}
+            <Link href="/analyze" className="dh-link">
+              checking the profile
+            </Link>{' '}
+            is faster.
+          </>
+        }
+      />
 
-      {/* 02 · The envelope and the direct channels */}
-      <section className="band band--tray page-grid envelope-desk" aria-labelledby="envelope-title">
-        <Edge frame="02" label="Seal and post" />
-        <div className="cols envelope-desk__grid">
-          <div className="envelope" data-state={phase} data-room="light">
-            <div className="envelope__flap" aria-hidden="true">
-              <span className="envelope__seal">
-                <Glyph name="check" size={22} />
-              </span>
-            </div>
-            <div className="envelope__face">
-              <div className="envelope__printed" aria-hidden="true">
-                <span>Send a message</span>
-                <span>Do not bend · Do not open in light</span>
+      <section className="dh-section" aria-labelledby="contact-form-title">
+        <div className="dh-wrap">
+          <div className="dh-two docs-contact">
+            <div className="dh-panel">
+              <div className="dh-panel__head">
+                <h2 id="contact-form-title" className="dh-panel__title">
+                  Send a message
+                </h2>
               </div>
-              <h2 id="envelope-title" className="envelope__title">
-                {phase === 'sealed' ? 'Sealed' : 'Contents'}
-              </h2>
 
-              {phase !== 'sealed' ? (
-                <form className="envelope-form" onSubmit={handleSubmit} noValidate aria-describedby={attempted && errorCount ? 'envelope-errors' : undefined}>
-                  {attempted && errorCount > 0 ? (
-                    <p id="envelope-errors" className="envelope-form__summary" role="alert">
-                      <Glyph name="ghost" size={16} />
-                      {errorCount === 1 ? 'One field needs attention.' : `${errorCount} fields need attention.`}
-                    </p>
-                  ) : null}
+              {phase !== 'ready' ? (
+                <div className="dh-panel__body">
+                  <form
+                    className="dh-form"
+                    onSubmit={handleSubmit}
+                    noValidate
+                    aria-describedby={attempted && errorCount ? 'contact-errors' : undefined}
+                  >
+                    {attempted && errorCount > 0 ? (
+                      <p id="contact-errors" className="dh-callout" data-tone="high" role="alert">
+                        <strong>
+                          {errorCount === 1 ? 'One field needs attention.' : `${errorCount} fields need attention.`}
+                        </strong>
+                      </p>
+                    ) : null}
 
-                  <fieldset className="envelope-form__kind" disabled={busy}>
-                    <legend className="field__label">Kind of letter</legend>
-                    <div className="envelope-kinds">
-                      {CATEGORIES.map((c) => (
-                        <label key={c.id} className="chip envelope-kind">
-                          <input
-                            type="radio"
-                            name="category"
-                            value={c.id}
-                            checked={category === c.id}
-                            onChange={() => setCategory(c.id)}
-                            className="sr-only"
-                          />
-                          <span className="envelope-kind__code">{c.code}</span>
-                          {c.label}
+                    <fieldset className="dh-fieldset" disabled={busy}>
+                      <legend>Topic</legend>
+                      <div className="dh-chips">
+                        {CATEGORIES.map((c) => (
+                          <label key={c.id} className="dh-chip docs-choice">
+                            <input
+                              type="radio"
+                              name="category"
+                              value={c.id}
+                              checked={category === c.id}
+                              onChange={() => setCategory(c.id)}
+                            />
+                            {c.label}
+                          </label>
+                        ))}
+                      </div>
+                      <p className="dh-help">
+                        {chosen.hint} Goes to <strong>{chosen.to}</strong>.
+                      </p>
+                    </fieldset>
+
+                    <div className="dh-fields">
+                      <div className="dh-field">
+                        <label className="dh-field__label" htmlFor="c-name">
+                          Your name <span className="dh-field__optional">(required)</span>
                         </label>
-                      ))}
-                    </div>
-                    <p className="field__hint">
-                      {chosen.hint} Goes to <span className="envelope-form__to">{chosen.to}</span>.
-                    </p>
-                  </fieldset>
+                        <input
+                          ref={refs.name}
+                          id="c-name"
+                          name="name"
+                          type="text"
+                          className="dh-input"
+                          autoComplete="name"
+                          placeholder="Alex Morgan"
+                          value={name}
+                          disabled={busy}
+                          aria-invalid={errors.name ? true : undefined}
+                          aria-describedby={errors.name ? 'c-name-error' : undefined}
+                          onChange={(e) => {
+                            setName(e.target.value);
+                            recheck('name', e.target.value);
+                          }}
+                        />
+                        {errors.name ? (
+                          <p className="dh-error" id="c-name-error">
+                            {errors.name}
+                          </p>
+                        ) : null}
+                      </div>
 
-                  <div className="envelope-form__row">
-                    <div className="field">
-                      <label className="field__label" htmlFor="c-name">
-                        Your name <span className="req">Required</span>
+                      <div className="dh-field">
+                        <label className="dh-field__label" htmlFor="c-email">
+                          Your email <span className="dh-field__optional">(required)</span>
+                        </label>
+                        <input
+                          ref={refs.email}
+                          id="c-email"
+                          name="email"
+                          type="email"
+                          inputMode="email"
+                          className="dh-input"
+                          autoComplete="email"
+                          placeholder="alex@studio.com"
+                          value={email}
+                          disabled={busy}
+                          aria-invalid={errors.email ? true : undefined}
+                          aria-describedby={errors.email ? 'c-email-error' : undefined}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            recheck('email', e.target.value);
+                          }}
+                        />
+                        {errors.email ? (
+                          <p className="dh-error" id="c-email-error">
+                            {errors.email}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="dh-field">
+                      <label className="dh-field__label" htmlFor="c-handle">
+                        Profile in question <span className="dh-field__optional">(optional)</span>
                       </label>
                       <input
-                        ref={refs.name}
-                        id="c-name"
-                        name="name"
+                        id="c-handle"
+                        name="handle"
                         type="text"
-                        className="input"
-                        autoComplete="name"
-                        placeholder="Alex Morgan"
-                        value={name}
+                        className="dh-input"
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="@username or a profile link"
+                        value={handle}
                         disabled={busy}
-                        aria-invalid={errors.name ? true : undefined}
-                        aria-describedby={errors.name ? 'c-name-error' : undefined}
-                        onChange={(e) => {
-                          setName(e.target.value);
-                          recheck('name', e.target.value);
-                        }}
+                        aria-describedby="c-handle-hint"
+                        onChange={(e) => setHandle(e.target.value)}
                       />
-                      {errors.name ? (
-                        <p className="field__error" id="c-name-error">
-                          <Glyph name="ghost" size={14} />
-                          {errors.name}
-                        </p>
-                      ) : null}
+                      <p className="dh-help" id="c-handle-hint">
+                        Needed for removal requests, useful for everything else.
+                      </p>
                     </div>
 
-                    <div className="field">
-                      <label className="field__label" htmlFor="c-email">
-                        Reply address <span className="req">Required</span>
+                    <div className="dh-field">
+                      <label className="dh-field__label" htmlFor="c-message">
+                        Message <span className="dh-field__optional">(required)</span>
                       </label>
-                      <input
-                        ref={refs.email}
-                        id="c-email"
-                        name="email"
-                        type="email"
-                        inputMode="email"
-                        className="input"
-                        autoComplete="email"
-                        placeholder="alex@studio.com"
-                        value={email}
+                      <textarea
+                        ref={refs.message}
+                        id="c-message"
+                        name="message"
+                        className="dh-textarea"
+                        rows={6}
+                        placeholder="What happened, and what you’d like us to do."
+                        value={message}
                         disabled={busy}
-                        aria-invalid={errors.email ? true : undefined}
-                        aria-describedby={errors.email ? 'c-email-error' : undefined}
+                        aria-invalid={errors.message ? true : undefined}
+                        aria-describedby={errors.message ? 'c-message-error' : 'c-message-hint'}
                         onChange={(e) => {
-                          setEmail(e.target.value);
-                          recheck('email', e.target.value);
+                          setMessage(e.target.value);
+                          recheck('message', e.target.value);
                         }}
                       />
-                      {errors.email ? (
-                        <p className="field__error" id="c-email-error">
-                          <Glyph name="ghost" size={14} />
-                          {errors.email}
+                      {errors.message ? (
+                        <p className="dh-error" id="c-message-error">
+                          {errors.message}
                         </p>
-                      ) : null}
+                      ) : (
+                        <p className="dh-help" id="c-message-hint">
+                          At least {MIN_MESSAGE} characters. Links are fine.
+                        </p>
+                      )}
                     </div>
-                  </div>
 
-                  <div className="field">
-                    <label className="field__label" htmlFor="c-handle">
-                      Profile in question <span className="text-2">Optional</span>
-                    </label>
-                    <input
-                      id="c-handle"
-                      name="handle"
-                      type="text"
-                      className="input"
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="@username or a profile link"
-                      value={handle}
-                      disabled={busy}
-                      aria-describedby="c-handle-hint"
-                      onChange={(e) => setHandle(e.target.value)}
-                    />
-                    <p className="field__hint" id="c-handle-hint">
-                      Needed for removal requests, useful for everything else.
-                    </p>
-                  </div>
-
-                  <div className="field">
-                    <label className="field__label" htmlFor="c-message">
-                      The letter <span className="req">Required</span>
-                    </label>
-                    <textarea
-                      ref={refs.message}
-                      id="c-message"
-                      name="message"
-                      className="textarea envelope-form__letter"
-                      rows={6}
-                      placeholder="What happened, and what you’d like us to do."
-                      value={message}
-                      disabled={busy}
-                      aria-invalid={errors.message ? true : undefined}
-                      aria-describedby={errors.message ? 'c-message-error' : 'c-message-hint'}
-                      onChange={(e) => {
-                        setMessage(e.target.value);
-                        recheck('message', e.target.value);
-                      }}
-                    />
-                    {errors.message ? (
-                      <p className="field__error" id="c-message-error">
-                        <Glyph name="ghost" size={14} />
-                        {errors.message}
+                    <div className="dh-stack">
+                      <div>
+                        <button
+                          type="submit"
+                          className="dh-btn dh-btn--primary dh-btn--lg"
+                          disabled={busy}
+                          aria-disabled={busy || undefined}
+                        >
+                          {busy ? 'Preparing…' : 'Send message'}
+                        </button>
+                      </div>
+                      <p className="dh-help">
+                        This form does not send anything by itself. On the next step you send the message from your
+                        own mail app.
                       </p>
-                    ) : (
-                      <p className="field__hint" id="c-message-hint">
-                        At least {MIN_MESSAGE} characters. Links are fine.
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="envelope-form__actions">
-                    <button type="submit" className="btn btn--safe" disabled={busy} aria-disabled={busy || undefined}>
-                      {busy ? 'Sealing…' : 'Send message'}
-                      {!busy ? <Glyph name="mail" size={16} /> : null}
-                    </button>
-                    <p className="envelope-form__fine">
-                      Sealing happens in your browser. Nothing is sent until you post it from your mail app on the
-                      next step.
-                    </p>
-                  </div>
-                </form>
-              ) : (
-                <dl className="envelope__address">
-                  <dt>To</dt>
-                  <dd>{chosen.to}</dd>
-                  <dt>From</dt>
-                  <dd>
-                    {name.trim()} · {email.trim()}
-                  </dd>
-                  <dt>Ref</dt>
-                  <dd className="tabular">{reference}</dd>
-                </dl>
-              )}
-            </div>
-          </div>
-
-          {phase === 'sealed' ? (
-            <section className="envelope-receipt" aria-labelledby="receipt-title" data-room="light">
-              <p className="envelope-receipt__code label">Receipt · keep this number</p>
-              <h2 id="receipt-title" className="envelope-receipt__ref tabular" ref={receiptRef} tabIndex={-1}>
-                {reference}
-              </h2>
-              <dl className="specs envelope-receipt__specs">
-                <dt>Kind</dt>
-                <dd>{chosen.label}</dd>
-                <dt>Addressed to</dt>
-                <dd>{chosen.to}</dd>
-                <dt>Sealed</dt>
-                <dd>
-                  {sealedAt ? (
-                    <time dateTime={sealedAt.toISOString()}>
-                      {sealedAt.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                    </time>
-                  ) : null}
-                </dd>
-                {handle.trim() ? (
-                  <>
-                    <dt>Profile</dt>
-                    <dd className="envelope-receipt__mono">{handle.trim()}</dd>
-                  </>
-                ) : null}
-              </dl>
-              <div className="state state--notice envelope-receipt__notice">
-                <div className="state__mark" aria-hidden="true">
-                  <Glyph name="mail" size={24} />
+                    </div>
+                  </form>
                 </div>
-                <div className="state__body">
-                  <p className="state__title">Sealed, not yet posted</p>
-                  <p>
-                    This page doesn’t transmit letters, so nothing has left your browser. Post it from your mail app
-                    and the reference goes with it; we’ll quote it when we reply.
-                  </p>
-                  <div className="envelope-receipt__actions">
-                    <a href={mailto} className="btn btn--safe">
-                      Post it from your mail app
-                      <Glyph name="arrow-up-right" size={16} />
+              ) : (
+                <div className="dh-panel__body">
+                  <div className="dh-callout docs-summary" data-tone="low">
+                    <h3 id="receipt-title" className="docs-summary__title" ref={receiptRef} tabIndex={-1}>
+                      Your message is ready, but not sent yet
+                    </h3>
+                    <p>
+                      This page does not send email, so nothing has left your browser. Send it from your mail app
+                      and the reference goes with it. We will quote it when we reply.
+                    </p>
+                  </div>
+
+                  <dl className="dh-kv docs-kv">
+                    <div>
+                      <dt>Reference</dt>
+                      <dd className="dh-num">{reference}</dd>
+                    </div>
+                    <div>
+                      <dt>Topic</dt>
+                      <dd>{chosen.label}</dd>
+                    </div>
+                    <div>
+                      <dt>To</dt>
+                      <dd>{chosen.to}</dd>
+                    </div>
+                    <div>
+                      <dt>From</dt>
+                      <dd>
+                        {name.trim()} · {email.trim()}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Prepared</dt>
+                      <dd>
+                        {preparedAt ? (
+                          <time dateTime={preparedAt.toISOString()}>
+                            {preparedAt.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          </time>
+                        ) : null}
+                      </dd>
+                    </div>
+                    {handle.trim() ? (
+                      <div>
+                        <dt>Profile</dt>
+                        <dd>{handle.trim()}</dd>
+                      </div>
+                    ) : null}
+                  </dl>
+
+                  <div className="dh-row">
+                    <a href={mailto} className="dh-btn dh-btn--primary dh-btn--lg">
+                      Send it from your mail app
                     </a>
-                    <button type="button" className="btn btn--line btn--compact" onClick={reset}>
+                    <button type="button" className="dh-btn dh-btn--ghost dh-btn--lg" onClick={reset}>
                       Write another
                     </button>
                   </div>
                 </div>
-              </div>
-            </section>
-          ) : null}
+              )}
+            </div>
 
-          <aside className="envelope-channels" aria-labelledby="channels-title">
-            <h2 id="channels-title" className="envelope-channels__title label">
-              Direct addresses
-            </h2>
-            <ul className="envelope-channels__list">
-              {CHANNELS.map((c) => (
-                <li key={c.address}>
-                  <Glyph name={c.glyph} size={18} />
-                  <span>
-                    <span className="envelope-channels__name">{c.title}</span>
-                    <a href={`mailto:${c.address}`} className="envelope-channels__addr">
-                      {c.address}
-                    </a>
-                    <span className="envelope-channels__note">{c.note}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="envelope-channels__fine">
-              Removal requests for cached reports are handled within 48 business hours, as set out in the{' '}
-              <Link href="/privacy#pr-05">privacy policy</Link>.
-            </p>
-          </aside>
+            <aside className="docs-side" aria-label="Other ways to reach us">
+              <div className="dh-card">
+                <h2 className="docs-title">Email us directly</h2>
+                <ul role="list" className="docs-channels">
+                  {CHANNELS.map((c) => (
+                    <li key={c.address}>
+                      <strong>{c.title}</strong>
+                      <a href={`mailto:${c.address}`} className="dh-link">
+                        {c.address}
+                      </a>
+                      <span>{c.note}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="dh-card">
+                <h2 className="docs-title">Response time</h2>
+                <p>
+                  Removal requests for cached reports are handled within 48 business hours, as set out in the{' '}
+                  <Link href="/privacy#pr-05" className="dh-link">
+                    privacy policy
+                  </Link>
+                  .
+                </p>
+              </div>
+
+              <div className="dh-card">
+                <h2 className="docs-title">What to include</h2>
+                <ul className="docs-plain">
+                  <li>The handle or a link to the profile, if your message is about one.</li>
+                  <li>For a bug: what you did, what you expected, and what happened.</li>
+                  <li>For a removal request: the handle of the profile you own.</li>
+                </ul>
+              </div>
+            </aside>
+          </div>
         </div>
       </section>
-    </article>
+    </>
   );
 }

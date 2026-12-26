@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Glyph } from '@/components/darkroom/Glyph';
-import { LegalSheet, type Clause } from '@/components/library/LegalSheet';
+import { LegalPage, type Clause } from '@/components/library/LegalSheet';
 
 const DESCRIPTION =
   'Terms of service for isshereal.com: what the scores are, what they are not, acceptable use, and the limits of our liability.';
@@ -15,14 +14,13 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     url: 'https://isshereal.com/terms',
     type: 'article',
-    images: [{ url: '/api/og', width: 1200, height: 630, alt: 'The isshereal terms of service data sheet.' }],
+    images: [{ url: '/api/og', width: 1200, height: 630, alt: 'isshereal.com terms of service.' }],
   },
 };
 
 const CLAUSES: Clause[] = [
   {
     id: 'tm-01',
-    code: 'TM-01',
     title: 'Acceptance of terms',
     body: (
       <p>
@@ -34,7 +32,6 @@ const CLAUSES: Clause[] = [
   },
   {
     id: 'tm-02',
-    code: 'TM-02',
     title: 'What the Service does, and its method',
     body: (
       <>
@@ -61,7 +58,6 @@ const CLAUSES: Clause[] = [
   },
   {
     id: 'tm-03',
-    code: 'TM-03',
     title: 'Acceptable use',
     body: (
       <>
@@ -80,7 +76,6 @@ const CLAUSES: Clause[] = [
   },
   {
     id: 'tm-04',
-    code: 'TM-04',
     title: 'A free public tool, and its availability',
     body: (
       <>
@@ -97,7 +92,6 @@ const CLAUSES: Clause[] = [
   },
   {
     id: 'tm-05',
-    code: 'TM-05',
     title: 'Intellectual property',
     body: (
       <p>
@@ -108,7 +102,6 @@ const CLAUSES: Clause[] = [
   },
   {
     id: 'tm-06',
-    code: 'TM-06',
     title: 'Limitation of liability',
     body: (
       <p>
@@ -120,7 +113,6 @@ const CLAUSES: Clause[] = [
   },
   {
     id: 'tm-07',
-    code: 'TM-07',
     title: 'Changes to these terms',
     body: (
       <p>
@@ -133,28 +125,24 @@ const CLAUSES: Clause[] = [
 
 export default function TermsPage() {
   return (
-    <LegalSheet
-      frame="TM"
-      publication="TM-1 Terms"
+    <LegalPage
       crumb="Terms"
       titleId="terms-title"
       title="Terms of service"
       lede="Please read these terms before using isshereal.com and its examination tools."
+      updated="October 2026"
       effective="September 2026"
       revision="October 2026, wording clarified. No obligation changed."
-      notice={
-        <div className="legal-caution" role="note" aria-labelledby="terms-caution-title">
-          <Glyph name="warning" size={22} />
-          <div>
-            <p id="terms-caution-title" className="legal-caution__title">
-              Read this first
-            </p>
-            <p>
-              Scores and verdicts from isshereal.com are statistical estimates made from public web data. They are
-              meant for research, risk assessment and entertainment. They are not legal proof and not a financial
-              guarantee. A score is evidence about an audience, not a verdict on a person.
-            </p>
-          </div>
+      summary={
+        <div className="dh-callout docs-summary" data-tone="mid" role="note" aria-labelledby="terms-caution-title">
+          <h2 id="terms-caution-title" className="docs-summary__title">
+            Read this first
+          </h2>
+          <p>
+            Scores and verdicts from isshereal.com are statistical estimates made from public web data. They are
+            meant for research, risk assessment and entertainment. They are not legal proof and not a financial
+            guarantee. A score is evidence about an audience, not a verdict on a person.
+          </p>
         </div>
       }
       clauses={CLAUSES}

@@ -2,8 +2,9 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Glyph, platformCode, platformGlyph, type GlyphName } from '@/components/darkroom/Glyph';
-import { formatNumber } from '@/lib/utils';
+import { Glyph, platformGlyph, type GlyphName } from '@/components/Glyph';
+import { Avatar, Badge, scoreTone } from '@/components/direct/Kit';
+import { formatNumber, verdictLabel } from '@/lib/utils';
 
 export interface RegisterEntry {
   key: string;
@@ -16,19 +17,27 @@ export interface RegisterEntry {
   realPct: number;
   fakePct: number;
   href: string;
+  /** Local profile photo, if there is one. Without it the row shows initials. */
+  avatar?: string | null;
 }
 
 type SortKey = 'rank' | 'handle' | 'platform' | 'followers' | 'developed' | 'score';
 type Dir = 'asc' | 'desc';
 
-const COLUMNS: { key: SortKey; label: string; num?: boolean; short: string }[] = [
-  { key: 'rank', label: 'Rank', short: 'Rank', num: true },
-  { key: 'handle', label: 'Handle', short: 'Handle' },
-  { key: 'platform', label: 'Platform', short: 'Platform' },
-  { key: 'followers', label: 'Followers', short: 'Followers', num: true },
-  { key: 'developed', label: 'Real', short: 'Real', num: true },
-  { key: 'score', label: 'Score', short: 'Score', num: true },
-];
+interface Column {
+  key: SortKey;
+  label: string;
+  num?: boolean;
+}
+
+const RANK: Column = { key: 'rank', label: 'Rank', num: true };
+const HANDLE: Column = { key: 'handle', label: 'Handle' };
+const PLATFORM: Column = { key: 'platform', label: 'Platform' };
+const FOLLOWERS: Column = { key: 'followers', label: 'Followers', num: true };
+const REAL: Column = { key: 'developed', label: 'Real', num: true };
+const SCORE: Column = { key: 'score', label: 'Score', num: true };
+
+const COLUMNS: Column[] = [RANK, HANDLE, PLATFORM, FOLLOWERS, REAL, SCORE];
 
 /** Numeric columns open highest first; text and rank open from the top. */
 const DEFAULT_DIR: Record<SortKey, Dir> = {
@@ -60,8 +69,6 @@ function compare(a: RegisterEntry, b: RegisterEntry, key: SortKey): number {
   }
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
 export function CreatorRegister({ entries }: { entries: RegisterEntry[] }) {
   const [sortKey, setSortKey] = useState<SortKey>('rank');
   const [dir, setDir] = useState<Dir>('asc');
@@ -84,32 +91,36 @@ export function CreatorRegister({ entries }: { entries: RegisterEntry[] }) {
 
   if (entries.length === 0) {
     return (
-      <div className="state">
-        <div className="state__mark" aria-hidden="true">
-          <Glyph name="sleeve" size={28} />
-        </div>
-        <div className="state__body">
-          <p className="state__title">The register is empty</p>
-          <p>No profiles are on file right now. Nothing was removed from any report.</p>
-        </div>
+      <div className="dh-empty lib-gap">
+        <p className="dh-empty__title">No example reports right now</p>
+        <p>There are no profiles on file at the moment. Nothing was removed from any report.</p>
       </div>
     );
   }
 
+  const sortHeader = (c: Column) => {
+    const active = sortKey === c.key;
+    const glyph: GlyphName = active ? (dir === 'asc' ? 'sort-up' : 'sort-down') : 'sort';
+    return (
+      <th key={c.key} scope="col" className={c.num ? 'is-num' : undefined} aria-sort={active ? DIR_WORD[dir] : 'none'}>
+        <button type="button" className="dh-sort" data-active={active ? 'true' : undefined} onClick={() => sortBy(c.key)}>
+          {c.label}
+          <Glyph name={glyph} size={14} />
+        </button>
+      </th>
+    );
+  };
+
   return (
-    <div className="exhibit-register">
-      <div className="exhibit-sortbar" role="group" aria-label="Sort the register">
-        <span className="label text-2" aria-hidden="true">Sort</span>
-        <div className="chips">
+    <div>
+      <div className="lib-sortbar" role="group" aria-label="Sort the list">
+        <span className="lib-sortbar__label" aria-hidden="true">
+          Sort by
+        </span>
+        <div className="dh-chips">
           {COLUMNS.filter((c) => c.key !== 'platform').map((c) => (
-            <button
-              key={c.key}
-              type="button"
-              className="chip"
-              aria-pressed={sortKey === c.key}
-              onClick={() => sortBy(c.key)}
-            >
-              {c.short}
+            <button key={c.key} type="button" className="dh-chip" aria-pressed={sortKey === c.key} onClick={() => sortBy(c.key)}>
+              {c.label}
               {sortKey === c.key ? (
                 <Glyph name={dir === 'asc' ? 'sort-up' : 'sort-down'} size={14} title={DIR_WORD[dir]} />
               ) : null}
@@ -122,84 +133,64 @@ export function CreatorRegister({ entries }: { entries: RegisterEntry[] }) {
         Sorted by {activeLabel.toLowerCase()}, {DIR_WORD[dir]}.
       </p>
 
-      <div className="table-wrap">
-        <table className="datatable exhibit-table">
+      <div className="dh-tablewrap lib-gap">
+        <table className="dh-table lib-table">
           <caption className="sr-only">
-            Every profile on file with its rank, platform, follower count, real share and score. Column
-            headers are buttons that sort the table.
+            Every profile on file with its rank, platform, follower count, real share, fake share, score and verdict.
+            Most column headers are buttons that sort the table.
           </caption>
           <thead>
             <tr>
-              {COLUMNS.map((c) => {
-                const active = sortKey === c.key;
-                const glyph: GlyphName = active ? (dir === 'asc' ? 'sort-up' : 'sort-down') : 'sort';
-                return (
-                  <th
-                    key={c.key}
-                    scope="col"
-                    className={c.num ? 'num' : undefined}
-                    aria-sort={active ? DIR_WORD[dir] : 'none'}
-                  >
-                    <button
-                      type="button"
-                      className="sort-btn"
-                      data-active={active ? 'true' : undefined}
-                      onClick={() => sortBy(c.key)}
-                    >
-                      {c.label}
-                      <Glyph name={glyph} size={14} />
-                    </button>
-                  </th>
-                );
-              })}
+              {sortHeader(RANK)}
+              {sortHeader(HANDLE)}
+              {sortHeader(PLATFORM)}
+              {sortHeader(FOLLOWERS)}
+              {sortHeader(REAL)}
+              <th scope="col" className="is-num">
+                Fake
+              </th>
+              {sortHeader(SCORE)}
+              <th scope="col">Verdict</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.key} className="exhibit-row">
-                <td className="num exhibit-row__rank">
-                  <span className="exhibit-row__no" aria-hidden="true">No.</span>
-                  {pad(r.rank)}
+              <tr key={r.key}>
+                <td className="is-num lib-table__rank">{r.rank}</td>
+                <td>
+                  <div className="lib-table__who">
+                    <Avatar src={r.avatar} name={r.name} size="sm" />
+                    <Link href={r.href} className="lib-table__names">
+                      <span className="lib-table__handle">{r.handle}</span>
+                      <span className="lib-table__name">{r.name}</span>
+                    </Link>
+                  </div>
                 </td>
-                <td className="exhibit-row__subject">
-                  <Link href={r.href} className="exhibit-row__handle">
-                    {r.handle}
-                  </Link>
-                  <span className="exhibit-row__name">{r.name}</span>
-                </td>
-                <td className="exhibit-row__platform">
-                  <span className="edgecode">
+                <td>
+                  <span className="lib-table__platform">
                     <Glyph name={platformGlyph(r.platform)} size={16} />
-                    <span aria-hidden="true">{platformCode(r.platform)}</span>
-                    <span className="sr-only">{r.platform}</span>
+                    {r.platform}
                   </span>
                 </td>
-                <td className="num exhibit-row__followers" data-label="Followers">
+                <td className="is-num">
                   <data value={r.followers} title={r.followers.toLocaleString('en-US')}>
                     {formatNumber(r.followers)}
                   </data>
                 </td>
-                <td className="num exhibit-row__developed" data-label="Real">
-                  <span className="exhibit-row__pct">
-                    <span className="text-amber">{r.realPct}%</span>
-                    <span className="exhibit-row__ghost text-cyan">
-                      <span className="sr-only">, ghost </span>
-                      {r.fakePct}%
-                    </span>
-                  </span>
-                  <span className="bar exhibit-row__bar" aria-hidden="true">
-                    <span className="bar__fill" style={{ width: `${r.realPct}%` }} />
-                  </span>
-                </td>
-                <td className="num exhibit-row__score" data-label="Score">
-                  {r.score}
-                  <span className="exhibit-row__of" aria-hidden="true">/100</span>
+                <td className="is-num lib-table__real">{r.realPct}%</td>
+                <td className="is-num lib-table__fake">{r.fakePct}%</td>
+                <td className="is-num lib-table__score">{r.score}</td>
+                <td>
+                  <Badge tone={scoreTone(r.score)} small>
+                    {verdictLabel(r.score)}
+                  </Badge>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <p className="lib-table__hint">Swipe sideways to see every column.</p>
     </div>
   );
 }

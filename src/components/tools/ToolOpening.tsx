@@ -1,69 +1,32 @@
 import React from 'react';
-import Link from 'next/link';
-import { Edge } from '@/components/darkroom/Edge';
-import { Glyph, type GlyphName } from '@/components/darkroom/Glyph';
+import { PageHead } from '@/components/direct/Kit';
 
 /**
- * The opening band shared by the four darkroom tools: breadcrumb as an edge
- * line, an off-center headline at page scale, a short Newsreader lede, and a
- * small spec block printed like the label on a box of paper. `variant` moves
- * the pieces around the grid so no two tools open the same way.
+ * The header band shared by the four free tools. A thin wrapper over
+ * PageHead that fills in the breadcrumb trail (Home / Free tools / this tool)
+ * so every tool opens the same way.
  */
 export function ToolOpening({
   id,
-  frame,
   tool,
-  glyph,
   title,
   lede,
-  specs,
-  variant,
+  pill = 'Free tool · No sign-up',
 }: {
   id: string;
-  frame: string;
+  /** Short name of the tool, used as the last breadcrumb. */
   tool: string;
-  glyph: GlyphName;
   title: React.ReactNode;
   lede: React.ReactNode;
-  specs: Array<[string, React.ReactNode]>;
-  variant: 'bulk' | 'lightbox' | 'strip' | 'sleeve';
+  pill?: React.ReactNode;
 }) {
   return (
-    <section className={`band tool-open tool-open--${variant} page-grid`} aria-labelledby={id}>
-      <Edge frame={frame} label={tool} />
-      <div className="tool-open__inner cols">
-        <nav className="crumbs tool-open__crumbs" aria-label="Breadcrumb">
-          <ol>
-            <li>
-              <Link href="/">Home</Link>
-            </li>
-            <li>
-              <Link href="/#tools">Free tools</Link>
-            </li>
-            <li>
-              <span aria-current="page">{tool}</span>
-            </li>
-          </ol>
-        </nav>
-        <h1 id={id} className="tool-open__title">
-          {title}
-        </h1>
-        <p className="tool-open__lede">{lede}</p>
-        <div className="tool-open__label">
-          <p className="tool-open__code label">
-            <Glyph name={glyph} size={22} />
-            <span>{tool}</span>
-          </p>
-          <dl className="tool-open__specs">
-            {specs.map(([k, v]) => (
-              <div key={k} className="tool-open__spec">
-                <dt className="label">{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </div>
-    </section>
+    <PageHead
+      id={id}
+      crumbs={[{ label: 'Home', href: '/' }, { label: 'Free tools', href: '/#tools' }, { label: tool }]}
+      pill={pill}
+      title={title}
+      lede={lede}
+    />
   );
 }

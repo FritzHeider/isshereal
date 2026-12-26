@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
 import React from 'react';
-import { CaseFile } from '@/components/cases/CaseFile';
-import { Glyph } from '@/components/darkroom/Glyph';
+import { UseCasePage } from '@/components/cases/UseCasePage';
 
 const DESCRIPTION =
-  'How to check a dating match’s public footprint quietly, what tends to give a fake profile away, and how to meet someone safely either way.';
+  'How to check a dating match’s public profile quietly, what tends to give a fake profile away, and how to meet someone safely either way.';
 
 export const metadata: Metadata = {
   title: 'Dating safety',
@@ -20,86 +19,45 @@ export const metadata: Metadata = {
 
 export default function DatingSafetyPage() {
   return (
-    <CaseFile
-      code="DT"
+    <UseCasePage
       slug="dating-safety"
-      crumb="Dating safety"
-      glyph="dating"
-      gentle
-      opening={{
-        title: (
-          <>
-            Is the person you’re meeting on Friday <span className="safe">real?</span>
-          </>
-        ),
-        lede: (
-          <>
-            <p>
-              Almost always, yes. Most people on dating apps are exactly who they say they are, a little nervous and
-              hoping you’re real too.
-            </p>
-            <p>
-              This page is for the few who aren’t. It shows how to look at a match’s public footprint without them
-              knowing, what tends to give a borrowed face away, and how to meet someone safely whatever the answer.
-            </p>
-          </>
-        ),
-        aside: (
-          <div className="case-short">
-            <p className="label text-2">If you only read one thing</p>
-            <ul className="case-short__list" role="list">
-              <li>
-                <Glyph name="check" size={22} />
-                <span>Video call first.</span>
-              </li>
-              <li>
-                <Glyph name="check" size={22} />
-                <span>Meet somewhere public.</span>
-              </li>
-              <li>
-                <Glyph name="check" size={22} />
-                <span>Never send money.</span>
-              </li>
-            </ul>
-          </div>
-        ),
+      name="Dating safety"
+      head={{
+        title: 'Is the person you’re meeting on Friday real?',
+        lede: 'Almost always, yes. Most people on dating apps are exactly who they say they are, a little nervous and hoping you’re real too.',
+        intro:
+          'This page is for the few who aren’t. It shows how to look at a match’s public profile without them knowing, what tends to give a fake profile away, and how to meet someone safely whatever the answer.',
+        keyPoints: {
+          title: 'If you only read one thing',
+          items: [{ title: 'Video call first.' }, { title: 'Meet somewhere public.' }, { title: 'Never send money.' }],
+        },
       }}
       example={{
         reportId: 'alex',
-        kicker: 'Worked example · DT-0412 · fictional',
-        title: (
-          <>
-            “Alex” scored <span className="ghost">mostly fake.</span>
-          </>
-        ),
+        title: 'Worked example: “Alex” scored almost all fake',
         body: (
           <>
             <p>
-              Alex is made up, but built from a pattern that turns up often. The photographs were real photographs, of a
-              catalogue model rather than of Alex. The profile was twelve days old.
+              Alex is made up, but built from a pattern that turns up often. The photos were real photos, of a catalogue
+              model and not of Alex. The profile was twelve days old.
             </p>
             <p>
               Here is what checked out, what didn’t, and what each line actually means. None of these on its own proves
-              anything. Together they make a picture.
+              anything. Together they tell you a lot.
             </p>
           </>
         ),
-        alt: 'Profile photo for “Alex”: a man in glasses and a leather jacket outside a café, lit like a catalogue shoot',
-        ghostNotes: [
+        fakeNotes: [
           'Apps can spot and stop scam scripts; a private chat can’t. Wanting to move off the app very early is the most common first sign. Plenty of honest people prefer WhatsApp, so it’s the speed that matters.',
-          'The photographs belong to someone else. This is the nearest thing to a clear answer you will get, and you can check it yourself in about a minute.',
+          'The photos belong to someone else. This is the nearest thing to a clear answer you will get, and you can check it yourself in about a minute.',
           'The job and the city changed between conversations. Everyone misremembers now and then. A story that shifts whenever a detail could be checked is different.',
         ],
-        developedNotes: [
+        realNotes: [
           'A phone number was confirmed. That counts for something, but numbers are cheap to buy, so on its own it proves very little.',
         ],
       }}
       flags={{
-        title: (
-          <>
-            Seven <span className="ghost">red flags</span>
-          </>
-        ),
+        title: 'Seven red flags',
         lede: (
           <p>
             One flag is usually nothing. Two or three together are worth slowing down for. Every one of them has a calm,
@@ -141,8 +99,7 @@ export default function DatingSafetyPage() {
             action: 'Notice the pace. Being liked is lovely. Being rushed is something else, and it’s fine to slow things down.',
           },
         ],
-        memo: {
-          re: 'Meeting a match',
+        checklist: {
           title: 'Before you meet',
           steps: [
             'Meet somewhere public and busy, and get there under your own steam.',
@@ -152,10 +109,9 @@ export default function DatingSafetyPage() {
             'You can leave at any point. You don’t owe anyone an explanation.',
             'If something felt wrong, report it to the app, even if nothing happened.',
           ],
-          sign: 'Filed under DT · keep for reference',
         },
       }}
-      intake={{
+      check={{
         title: 'Check a match quietly',
         lede: (
           <p>

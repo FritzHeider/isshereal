@@ -1,9 +1,9 @@
 import React from 'react';
 
 /**
- * Darkroom glyph set. Drawn like equipment labels and film edge codes:
- * 24px grid, 1.5px stroke, square terminals, no fills except the
- * "developed" status mark (developed grain is solid by definition).
+ * Site icon set: 24px grid, 1.5px stroke. Some icon names are historical
+ * (for example "developed" is the filled "real" mark and "ghost" the open
+ * "fake" mark); they are internal and never shown to users.
  */
 
 type Part = { d?: string; rect?: [number, number, number, number]; circle?: [number, number, number]; fill?: boolean; dash?: string };
@@ -101,7 +101,7 @@ export function Glyph({
   );
 }
 
-/** Map a platform name from the audit engine to its edge-code glyph. */
+/** Map a platform name from the audit engine to its icon. */
 export function platformGlyph(platform?: string): GlyphName {
   const p = (platform || '').toLowerCase();
   if (p.includes('insta')) return 'instagram';
@@ -113,18 +113,4 @@ export function platformGlyph(platform?: string): GlyphName {
   if (p.includes('market')) return 'marketplace';
   if (p.includes('fiverr') || p.includes('upwork') || p.includes('freelance')) return 'freelance';
   return 'social';
-}
-
-/** Short film-edge code for a platform, e.g. "IG", "TT", "YT". */
-export function platformCode(platform?: string): string {
-  const p = (platform || '').toLowerCase();
-  if (p.includes('insta')) return 'IG';
-  if (p.includes('tiktok')) return 'TT';
-  if (p.includes('youtube')) return 'YT';
-  if (p === 'x' || p.includes('twitter')) return 'X';
-  if (p.includes('reddit')) return 'RD';
-  if (p.includes('hinge') || p.includes('tinder') || p.includes('bumble') || p.includes('dating')) return 'DT';
-  if (p.includes('market')) return 'MK';
-  if (p.includes('fiverr') || p.includes('upwork') || p.includes('freelance')) return 'FL';
-  return 'SC';
 }

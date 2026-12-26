@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test": "esbuild scripts/test-core.ts --bundle --platform=node --format=esm --alias:@=./src | node --input-type=module",
     "preview": "opennextjs-cloudflare build && wrangler dev",
     "deploy": "opennextjs-cloudflare build && wrangler deploy",
     "web-use:scrape": "python3 .agents/skills/web-use/scripts/scrape_profile.py",

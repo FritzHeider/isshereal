@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m } from 'motion/react';
-import { Glyph, type GlyphName } from './darkroom/Glyph';
+import { Glyph, type GlyphName } from './Glyph';
 import { DUR, EASE } from '@/lib/motion-tokens';
 
 type ToastType = 'success' | 'error' | 'info';

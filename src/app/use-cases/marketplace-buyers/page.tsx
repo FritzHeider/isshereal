@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import React from 'react';
-import { CaseFile } from '@/components/cases/CaseFile';
+import { UseCasePage } from '@/components/cases/UseCasePage';
 import { PriceCheck } from '@/components/cases/PriceCheck';
 
 const DESCRIPTION =
@@ -20,53 +20,30 @@ export const metadata: Metadata = {
 
 export default function MarketplaceBuyersPage() {
   return (
-    <CaseFile
-      code="MK"
+    <UseCasePage
       slug="marketplace-buyers"
-      crumb="Marketplace buyers"
-      glyph="marketplace"
-      gentle
-      opening={{
-        title: (
-          <>
-            Is the seller behind the bargain <span className="safe">real?</span>
-          </>
-        ),
-        lede: (
-          <>
-            <p>
-              Most second-hand sales go fine: a stranger, a fair price, a thing that works. When one goes wrong, it tends
-              to go wrong in the same few ways.
-            </p>
-            <p>
-              Here is how to look at a seller before any money moves, and how to pay so that if something does go wrong,
-              you can get it back.
-            </p>
-          </>
-        ),
-        aside: (
-          <dl className="specs case-tag">
-            <dt>Pay</dt>
-            <dd>On the platform, or cash once you’ve seen it working</dd>
-            <dt>Meet</dt>
-            <dd>Somewhere public, with cameras</dd>
-            <dt>Gift cards</dt>
-            <dd>Never. No real seller asks for them</dd>
-          </dl>
-        ),
+      name="Marketplace buyers"
+      head={{
+        title: 'Is the seller behind the bargain real?',
+        lede: 'Most second-hand sales go fine: a stranger, a fair price, a thing that works. When one goes wrong, it tends to go wrong in the same few ways.',
+        intro:
+          'Here is how to look at a seller before any money moves, and how to pay so that if something does go wrong, you can get it back.',
+        keyPoints: {
+          title: 'If you only read one thing',
+          items: [
+            { title: 'Pay', text: 'On the platform, or cash once you’ve seen it working' },
+            { title: 'Meet', text: 'Somewhere public, with cameras' },
+            { title: 'Gift cards', text: 'Never. No real seller asks for them' },
+          ],
+        },
       }}
       example={{
         reportId: 'quickdeals',
-        kicker: 'Worked example · MK-0307 · fictional',
-        title: (
-          <>
-            QuickDeals <span className="ghost">scored mostly fake.</span>
-          </>
-        ),
+        title: 'Worked example: QuickDeals scored mostly fake',
         body: (
           <>
             <p>
-              QuickDeals is invented, but the shape is real: a shop-sized seller that appeared three days ago with
+              QuickDeals is invented, but the pattern is real: a shop-sized seller that appeared three days ago with
               expensive electronics at a fraction of the usual price.
             </p>
             <p>
@@ -75,22 +52,18 @@ export default function MarketplaceBuyersPage() {
             </p>
           </>
         ),
-        alt: 'Shop logo for “QuickDeals”: a shopping trolley full of price tags with a lightning bolt',
-        ghostNotes: [
+        fakeNotes: [
           'Zelle, wire transfers and crypto can’t be pulled back once sent. A seller who insists on them is asking you to give up your protection first.',
           'A three-day-old account with a shop’s worth of expensive stock. New sellers are normal. New sellers with twenty luxury listings on day one are not.',
           'The platform’s checkout is the one thing standing between you and a lost payment. Refusing it is reason enough to walk away.',
         ],
-        developedNotes: [
+        realNotes: [
           'An email address was confirmed by an automated check. Anyone can make one in a minute. It tells you the account exists and little more.',
         ],
       }}
       flags={{
-        title: (
-          <>
-            Seven signs of a <span className="ghost">fake listing</span>
-          </>
-        ),
+        title: 'Seven signs of a fake listing',
+        flagLabel: 'Sign',
         lede: (
           <p>
             A single flag can have an innocent explanation: people do sell things cheaply when they move house. Several
@@ -132,8 +105,7 @@ export default function MarketplaceBuyersPage() {
             action: 'Let it go. A real bargain will still be a real bargain tomorrow morning.',
           },
         ],
-        memo: {
-          re: 'Handing over money',
+        checklist: {
           title: 'At the handover',
           steps: [
             'Meet in a public place with cameras. Many police stations have a marked spot for exactly this.',
@@ -143,11 +115,10 @@ export default function MarketplaceBuyersPage() {
             'Never pay with gift cards.',
             'Keep messages on the platform so there’s a record if you need to claim.',
           ],
-          sign: 'Filed under MK · keep for reference',
         },
       }}
       extra={<PriceCheck slug="marketplace-buyers" />}
-      intake={{
+      check={{
         title: 'Look at the seller',
         lede: (
           <p>
@@ -172,7 +143,7 @@ export default function MarketplaceBuyersPage() {
             q: 'Does a good score mean it’s safe to pay?',
             a: (
               <p>
-                No. It means the account looks like a real, established one. Accounts can be borrowed or taken over, so
+                No. It means the account looks like a real, established one. Accounts can be copied or taken over, so
                 keep the payment protected whatever the report shows.
               </p>
             ),
