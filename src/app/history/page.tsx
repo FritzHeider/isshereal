@@ -7,6 +7,7 @@ import { Edge } from '@/components/darkroom/Edge';
 import { Glyph, platformCode, platformGlyph } from '@/components/darkroom/Glyph';
 import { Crumbs } from '@/components/library/Crumbs';
 import { scoreTone } from '@/lib/utils';
+import { HistorySync } from '@/components/account/HistorySync';
 
 /**
  * A filed examination as it sits in localStorage under `audit_<id>`.
@@ -164,9 +165,12 @@ export default function HistoryPage() {
               Your past <span className="text-2">checks</span>
             </h1>
             <p className="head__lede">
-              Every check you run is saved here automatically, newest first. Your history lives in this browser
-              only. Nothing on this page is sent anywhere.
+              Every check you run is saved here automatically, newest first. This list lives in this browser;
+              with a free account your checks are also kept on every device.
             </p>
+            <div className="dh" style={{ background: 'transparent', marginTop: 16 }}>
+              <HistorySync />
+            </div>
           </div>
 
           <aside className="archive-cover__spine" aria-label="History details">

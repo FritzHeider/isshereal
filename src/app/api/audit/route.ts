@@ -7,6 +7,43 @@ import {
 } from '@/lib/audit-engine';
 import { saveAuditToStore, getAuditFromStore } from '@/lib/audit-store';
 import { getVerifiedCreator } from '@/data/verified-creators';
+import type { AuditResult } from '@/lib/audit-engine';
+import { maybeDb, now } from '@/lib/server/env';
+import { persistReport, storedReport, history, growthFinding, type ReportSource } from '@/lib/server/reports';
+import { currentUser } from '@/lib/server/session';
+
+/**
+ * Store a finished report (permanent links, history), describe growth from
+ * the stored history instead of guessing, and file it in the signed-in
+ * user's saved checks. Storage problems never block the report itself.
+ */
+async function finalize(audit: AuditResult, source: ReportSource, req: NextRequest): Promise<AuditResult> {
+  saveAuditToStore(audit);
+  try {
+    const d = await maybeDb();
+    if (!d || !audit.followersCount) return audit;
+    await persistReport(d, audit, source);
+    if (source !== 'manual') {
+      const points = await history(d, audit.id);
+      audit.suspiciousSpike = growthFinding(points).text;
+    }
+    const user = await currentUser(req);
+    if (user) {
+      await d
+        .prepare('INSERT INTO saved_checks (user_id, report_id, saved_at) VALUES (?, ?, ?) ON CONFLICT(user_id, report_id) DO UPDATE SET saved_at = excluded.saved_at')
+        .bind(user.id, audit.id.toLowerCase(), now())
+        .run();
+    }
+  } catch (err) {
+    console.error('report storage failed', err);
+  }
+  return audit;
+}
+
+/** Signed-in requests must not be cached by shared caches. */
+function headersFor(req: NextRequest): Record<string, string> {
+  return req.cookies.get('ih_session') ? { 'Cache-Control': 'private, no-store' } : cacheHeaders;
+}
 
 // ── Security constants ───────────────────────────────────────────────────
 const MAX_HANDLE_LENGTH = 64;
@@ -84,8 +121,8 @@ export async function POST(req: NextRequest) {
         avatarUrl: verified.avatarUrl,
         isVerified: true,
       });
-      saveAuditToStore(audit);
-      return NextResponse.json({ success: true, report: audit }, { headers: cacheHeaders });
+      await finalize(audit, 'curated', req);
+      return NextResponse.json({ success: true, report: audit }, { headers: headersFor(req) });
     }
 
     // 2. If user provides explicit numbers from form/verification modal
@@ -110,8 +147,8 @@ export async function POST(req: NextRequest) {
         avatarUrl: customAvatar,
       });
 
-      saveAuditToStore(audit);
-      return NextResponse.json({ success: true, report: audit }, { headers: cacheHeaders });
+      await finalize(audit, 'manual', req);
+      return NextResponse.json({ success: true, report: audit }, { headers: headersFor(req) });
     }
 
     // 3. Try live scraping based on platform
@@ -137,8 +174,8 @@ export async function POST(req: NextRequest) {
         isVerified: scrapedData.isVerifiedReal,
       });
 
-      saveAuditToStore(audit);
-      return NextResponse.json({ success: true, report: audit }, { headers: cacheHeaders });
+      await finalize(audit, 'live', req);
+      return NextResponse.json({ success: true, report: audit }, { headers: headersFor(req) });
     }
 
     // 4. Return empty report with needsVerification — NEVER show fake data
@@ -161,7 +198,7 @@ export async function POST(req: NextRequest) {
       handle: `@${cleanHandle}`,
       platform,
       message: 'We couldn\'t access this profile automatically. Please enter the real stats below for an accurate audit.',
-    }, { headers: cacheHeaders });
+    }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error: unknown) {
     console.error('Audit API error:', error);
     // Never leak internal error details to the client
@@ -184,10 +221,22 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid handle format' }, { status: 400 });
   }
 
-  // 1. Check in-memory store
+  // 1. Check in-memory store, then the database (permanent report links)
   const cached = getAuditFromStore(cleanHandle);
   if (cached) {
-    return NextResponse.json({ success: true, report: cached }, { headers: cacheHeaders });
+    return NextResponse.json({ success: true, report: cached }, { headers: headersFor(req) });
+  }
+  try {
+    const d = await maybeDb();
+    // An explicit platform pins the lookup to that platform's report id.
+    const key = searchParams.get('platform') ? `${platform}_${cleanHandle}` : cleanHandle;
+    const stored = d ? await storedReport(d, key) : null;
+    if (stored && stored.followersCount > 0) {
+      saveAuditToStore(stored);
+      return NextResponse.json({ success: true, report: stored }, { headers: headersFor(req) });
+    }
+  } catch (err) {
+    console.error('stored report lookup failed', err);
   }
 
   // 2. Check verified real profiles
@@ -203,8 +252,8 @@ export async function GET(req: NextRequest) {
       avatarUrl: verified.avatarUrl,
       isVerified: true,
     });
-    saveAuditToStore(audit);
-    return NextResponse.json({ success: true, report: audit }, { headers: cacheHeaders });
+    await finalize(audit, 'curated', req);
+    return NextResponse.json({ success: true, report: audit }, { headers: headersFor(req) });
   }
 
   // 3. Try live scraping
@@ -230,8 +279,8 @@ export async function GET(req: NextRequest) {
       isVerified: scrapedData.isVerifiedReal,
     });
 
-    saveAuditToStore(audit);
-    return NextResponse.json({ success: true, report: audit }, { headers: cacheHeaders });
+    await finalize(audit, 'live', req);
+    return NextResponse.json({ success: true, report: audit }, { headers: headersFor(req) });
   }
 
   // Return empty report — NEVER show fake data
@@ -253,5 +302,5 @@ export async function GET(req: NextRequest) {
     needsInput: true,
     handle: `@${cleanHandle}`,
     platform,
-  }, { headers: cacheHeaders });
+  }, { headers: { 'Cache-Control': 'no-store' } });
 }

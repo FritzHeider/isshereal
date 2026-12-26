@@ -1,3 +1,4 @@
+import { greaseVerdict } from './utils';
 import { getVerifiedCreator, VERIFIED_CREATORS } from '@/data/verified-creators';
 
 function decodeEntities(str: string): string {
@@ -663,7 +664,8 @@ export function calculateProfileScore(params: {
   else if (followers > 100000) expectedER = 2.0;
   else if (followers > 10000) expectedER = 3.2;
 
-  let calculatedER = expectedER;
+  // Engagement is only reported when likes were actually supplied or read.
+  let calculatedER: number | null = null;
   if (likes && followers > 0) {
     calculatedER = Number((((likes + (comments || 0)) / followers) * 100).toFixed(2));
     if (calculatedER < expectedER * 0.25) {
@@ -682,23 +684,18 @@ export function calculateProfileScore(params: {
   const fakePct = Math.round(Math.max(4, Math.min(88, 100 - score + 5)));
   const realPct = 100 - fakePct;
 
-  let verdict = 'Likely authentic';
-  if (score < 40) verdict = 'High risk — likely fake';
-  else if (score < 65) verdict = 'Moderate risk — inconsistent engagement';
-  else if (score > 85) verdict = 'Highly authentic profile';
+  // Same labels the site shows everywhere (see greaseVerdict in utils).
+  const verdict = greaseVerdict(score);
 
-  let suspiciousSpike = 'Sustained organic velocity consistent with platform baselines';
-  if (score < 50) {
-    suspiciousSpike = 'Velocity anomaly: concentrated follower burst detected in previous cycles';
-  } else if (score < 75) {
-    suspiciousSpike = 'Minor follower inflow fluctuation detected';
-  }
+  // Growth is judged from stored history by the API (see growthFinding);
+  // the engine alone has a single point in time, so it claims nothing.
+  const suspiciousSpike = 'Follower history builds with each check.';
 
   if (riskSignals.length === 0) {
-    riskSignals.push('Zero active engagement pod or automated script signatures detected');
+    riskSignals.push('No red flags in the public numbers');
   }
   if (verifiedSignals.length === 0) {
-    verifiedSignals.push('Public profile indexed and verifiable in standard registries');
+    verifiedSignals.push('Public profile with readable follower, following and post counts');
   }
 
   return {
@@ -715,7 +712,7 @@ export function calculateProfileScore(params: {
     fakePct,
     realPct,
     avatarImage: avatarUrl,
-    engagementRate: `${calculatedER}%`,
+    engagementRate: calculatedER === null ? 'Not measured' : `${calculatedER}%`,
     suspiciousSpike,
     riskSignals,
     verifiedSignals,

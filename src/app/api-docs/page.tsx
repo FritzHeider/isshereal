@@ -74,14 +74,14 @@ const POST_RESPONSE = {
     followersCount: 48210,
     followingCount: 6900,
     postsCount: 37,
-    verdict: 'Likely authentic',
+    verdict: 'Partly real',
     fakePct: 33,
     realPct: 67,
     avatarImage: 'https://ui-avatars.com/api/?name=exampleshop&background=059669&color=ffffff&bold=true',
-    engagementRate: '3.2%',
-    suspiciousSpike: 'Minor follower inflow fluctuation detected',
-    riskSignals: ['Zero active engagement pod or automated script signatures detected'],
-    verifiedSignals: ['Public profile indexed and verifiable in standard registries'],
+    engagementRate: 'Not measured',
+    suspiciousSpike: 'No sudden jumps or drops across 4 checks over 21 days.',
+    riskSignals: ['No red flags in the public numbers'],
+    verifiedSignals: ['Public profile with readable follower, following and post counts'],
     isLive: true,
     timestamp: '2026-10-30T09:02:29.954Z',
   },
@@ -125,12 +125,12 @@ const REPORT_FIELDS: [string, string, string][] = [
   ['followersCount', 'number', 'Follower count as an integer.'],
   ['followingCount', 'number', 'Accounts the profile follows.'],
   ['postsCount', 'number', 'Public posts.'],
-  ['verdict', 'string', 'Short written verdict. Wording varies for profiles on file.'],
+  ['verdict', 'string', 'Short verdict: Looks real, Mostly real, Partly real, Mostly fake or Almost all fake. Profiles on file may carry their own wording.'],
   ['realPct', 'number', 'Real share. Computed reports derive it from the score; it is not counted follower by follower. Profiles on file carry their filed value.'],
   ['fakePct', 'number', 'Fake share. Always 100 minus realPct.'],
   ['avatarImage', 'string', 'Avatar URL. A generated initials image when none was available.'],
-  ['engagementRate', 'string', 'Measured from likes and comments when you sent them; otherwise the expected rate for the audience tier.'],
-  ['suspiciousSpike', 'string', 'One-line note on growth, chosen from the score band.'],
+  ['engagementRate', 'string', 'Measured from likes and comments when you sent them, e.g. "2.4%". "Not measured" when no likes were available.'],
+  ['suspiciousSpike', 'string', 'One-line note on follower growth, read from the stored history of earlier checks. Says so when this is the first check on file.'],
   ['riskSignals', 'string[]', 'Risk signals: what counted against the profile.'],
   ['verifiedSignals', 'string[]', 'Positive signals: what counted for it.'],
   ['isLive', 'boolean', 'Currently always true. Do not use it to tell fresh reads from cached ones.'],
@@ -210,7 +210,7 @@ export default function ApiDocsPage() {
               terminal works.
             </p>
             <p>
-              There are no keys and no accounts. Requests are counted against the IP address they arrive from, at
+              The API needs no keys and no account. Requests are counted against the IP address they arrive from, at
               60 a minute. The count is kept in server memory, so treat 60 as a ceiling rather than a promise.
             </p>
             <p>

@@ -1,5 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
+import { Logo } from '@/components/brand/Logo';
+import { AccountMenu, AccountMobileLinks } from '@/components/account/AccountMenu';
 
 /**
  * Header and footer for the search-first homepage.
@@ -19,7 +21,7 @@ export function DirectHeader() {
     <header className="dh dh-header">
       <div className="dh-wrap dh-header__bar">
         <Link href="/" className="dh-logo" aria-label="isshereal.com, home">
-          isshereal
+          <Logo size={30} />
         </Link>
         <nav aria-label="Primary" className="dh-nav">
           <ul role="list">
@@ -30,9 +32,12 @@ export function DirectHeader() {
             ))}
           </ul>
         </nav>
-        <Link href="/#check" className="dh-btn dh-btn--dark dh-header__cta">
-          Check a profile
-        </Link>
+        <div className="dh-header__right">
+          <AccountMenu />
+          <Link href="/#check" className="dh-btn dh-btn--dark dh-header__cta">
+            Check a profile
+          </Link>
+        </div>
         <details className="dh-menu">
           <summary aria-label="Menu">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -49,6 +54,7 @@ export function DirectHeader() {
               <li>
                 <Link href="/analyze">Advanced check</Link>
               </li>
+              <AccountMobileLinks />
             </ul>
           </nav>
         </details>
@@ -82,6 +88,8 @@ const FOOTER_LINKS = [
     links: [
       { label: 'Example reports', href: '/top-creators' },
       { label: 'Your past checks', href: '/history' },
+      { label: 'Free account', href: '/signup' },
+      { label: 'Brand assets', href: '/brand' },
       { label: 'Resources', href: '/resources' },
       { label: 'API', href: '/api-docs' },
     ],
@@ -103,8 +111,10 @@ export function DirectFooter() {
     <footer className="dh dh-footer">
       <div className="dh-wrap dh-footer__grid">
         <div className="dh-footer__lead">
-          <Link href="/" className="dh-logo">isshereal</Link>
-          <p>Free fake follower and fake profile checker. No account, no card, nothing locked.</p>
+          <Link href="/" className="dh-logo" aria-label="isshereal.com, home">
+            <Logo size={28} />
+          </Link>
+          <p>Free fake follower and fake profile checker. Every check is free with no sign-up. A free account adds a watchlist, alerts and history.</p>
         </div>
         {FOOTER_LINKS.map((g) => (
           <nav key={g.title} aria-label={g.title} className="dh-footer__col">

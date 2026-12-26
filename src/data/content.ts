@@ -307,7 +307,11 @@ export const SAMPLE_REPORTS: SampleReport[] = [
 export const FAQS: FAQItem[] = [
   {
     q: 'Does it cost anything?',
-    a: 'No. There is no account, no paywall and no card. You paste a handle, get the report in seconds, and can share the link.',
+    a: 'No. There is no paywall and no card, and checking never needs an account. You paste a handle, get the report in seconds, and can share the link.',
+  },
+  {
+    q: 'What does a free account add?',
+    a: 'A watchlist of up to 25 profiles that we re-check daily, follower history charts, an email alert when a watched profile’s followers suddenly jump or fall, and your checks saved across devices. It is free too, and you can delete it any time.',
   },
   {
     q: 'Is the score real, or made up?',

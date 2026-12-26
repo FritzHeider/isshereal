@@ -16,9 +16,18 @@ import { NumbersForm } from '@/components/report/NumbersForm';
 import { TestStrip } from '@/components/report/TestStrip';
 import { ExaminerNote } from '@/components/report/ExaminerNote';
 import { SharePrint } from '@/components/report/SharePrint';
+import { ReportTools, ReportInsights, useReportInsights } from '@/components/report/ReportExtras';
 import { ReportPageJsonLd } from '@/components/JsonLd';
 
 export type Report = AuditResult & { needsVerification?: boolean };
+
+/** Platform encoded in a report id such as youtube_mrbeast (defaults to Instagram). */
+function platformFromId(rawId: string): string {
+  const m = /^(instagram|ig|youtube|tiktok|x|reddit)_/i.exec(rawId || '');
+  if (!m) return 'instagram';
+  const p = m[1].toLowerCase();
+  return p === 'ig' ? 'instagram' : p;
+}
 
 function cleanNumber(val: string): number {
   return parseCount((val || '').trim());
@@ -55,6 +64,7 @@ export function ReportView({ rawId, cleanHandle, initial }: { rawId: string; cle
   const [editFollowers, setEditFollowers] = useState(fmt(initial?.followersCount));
   const [editFollowing, setEditFollowing] = useState(fmt(initial?.followingCount));
   const [editPosts, setEditPosts] = useState(fmt(initial?.postsCount));
+  const insights = useReportInsights(report && !report.needsVerification ? report.id : undefined);
 
   const fill = (r: { followersCount?: number; followingCount?: number; postsCount?: number }) => {
     if (r.followersCount) setEditFollowers(r.followersCount.toLocaleString('en-US'));
@@ -95,7 +105,7 @@ export function ReportView({ rawId, cleanHandle, initial }: { rawId: string; cle
 
       // 3. A live examination
       try {
-        const res = await fetch(`/api/audit?handle=${encodeURIComponent(cleanHandle)}&platform=instagram`);
+        const res = await fetch(`/api/audit?handle=${encodeURIComponent(cleanHandle)}&platform=${platformFromId(rawId)}`);
         if (res.ok) {
           const data = await res.json();
           // needsInput means the platform didn't answer and the numbers are placeholders: never show them as a result.
@@ -146,6 +156,19 @@ export function ReportView({ rawId, cleanHandle, initial }: { rawId: string; cle
       avatarUrl: report?.avatarImage || '',
     });
     updated.needsVerification = false;
+    // Save on the server too, so it lands in the account's saved checks and
+    // the report link works on other devices. The page doesn't wait for it.
+    fetch('/api/audit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        handle: cleanHandle,
+        platform: (updated.platform || 'Instagram').toLowerCase(),
+        followers,
+        following: cleanNumber(editFollowing),
+        posts: cleanNumber(editPosts),
+      }),
+    }).catch(() => undefined);
     setReport(updated);
     setAdjusting(false);
     setPhase('ready');
@@ -332,6 +355,7 @@ export function ReportView({ rawId, cleanHandle, initial }: { rawId: string; cle
               </button>
               <SharePrint handle={handle} name={name} platform={platform} realPct={realPct} fakePct={fakePct} verdict={verdictWords} />
             </div>
+            <ReportTools reportId={report.id} handle={report.handle} platform={report.platform} insights={insights.data} reload={insights.reload} />
           </div>
         </div>
       </section>
@@ -370,6 +394,8 @@ export function ReportView({ rawId, cleanHandle, initial }: { rawId: string; cle
           <Reading value={report.score} unit="/100" label="Score" size="m" note={report.suspiciousSpike} />
         </div>
       </section>
+
+      <ReportInsights insights={insights.data} fakePct={fakePct} />
 
       {/* 03 · Enlargements */}
       <section className="band band--contact band--rule page-grid" aria-labelledby="enlarge-title">

@@ -210,6 +210,25 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Free account */}
+      <section className="dh-section dh-section--tint" aria-labelledby="dh-account-title">
+        <div className="dh-wrap">
+          <div className="ih-cta">
+            <div>
+              <h2 id="dh-account-title">Keep watching after the first check</h2>
+              <p>Checking is free without an account. A free account adds the tools you need to keep an eye on a profile.</p>
+              <ul role="list">
+                <li>Watchlist of up to 25 profiles</li>
+                <li>Daily re-checks and follower history</li>
+                <li>Email alert on sudden jumps</li>
+                <li>Checks synced across devices</li>
+              </ul>
+            </div>
+            <Link href="/signup" className="dh-btn dh-btn--light">Create free account</Link>
+          </div>
+        </div>
+      </section>
+
       {/* FAQ */}
       <section id="faq" className="dh-section" aria-labelledby="dh-faq-title">
         <div className="dh-wrap dh-wrap--narrow">
