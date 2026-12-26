@@ -88,6 +88,7 @@ const FOOTER_LINKS = [
     links: [
       { label: 'Example reports', href: '/top-creators' },
       { label: 'Your past checks', href: '/history' },
+      { label: 'Follower spikes', href: '/spikes' },
       { label: 'Free account', href: '/signup' },
       { label: 'Brand assets', href: '/brand' },
       { label: 'Resources', href: '/resources' },

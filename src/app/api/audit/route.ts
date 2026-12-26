@@ -21,6 +21,7 @@ import type { AuditResult } from '@/lib/audit-engine';
 import { maybeDb, now } from '@/lib/server/env';
 import { persistReport, storedReport, history, growthFinding, type ReportSource } from '@/lib/server/reports';
 import { currentUser } from '@/lib/server/session';
+import { apiKeyGate } from '@/lib/server/apikey';
 
 /**
  * Store a finished report (permanent links, history), describe growth from
@@ -121,6 +122,8 @@ async function runLiveScrape(platform: SupportedPlatform, cleanHandle: string): 
 }
 
 export async function POST(req: NextRequest) {
+  const gate = await apiKeyGate(req);
+  if (gate) return gate;
   try {
     const body = (await req.json()) as Record<string, unknown>;
 
@@ -249,6 +252,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
+  const gate = await apiKeyGate(req);
+  if (gate) return gate;
   const { searchParams } = new URL(req.url);
   const handleParam = searchParams.get('handle') || searchParams.get('id');
   const requestedPlatform = normalizePlatform(searchParams.get('platform') || 'instagram');

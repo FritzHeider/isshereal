@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, refreshAuth, signOut, useAuth, importBrowserChecks } from './useAuth';
 import { Avatar } from './AccountMenu';
+import { ApiKeys } from './ApiKeys';
 
-type Tab = 'watchlist' | 'checks' | 'settings';
+type Tab = 'watchlist' | 'checks' | 'settings' | 'api';
 
 interface CheckItem {
   reportId: string;
@@ -183,6 +184,9 @@ export function AccountView({ initialTab, welcome, verified, confirm }: { initia
         <button role="tab" aria-selected={tab === 'checks'} onClick={() => selectTab('checks')}>
           Saved checks<span className="ih-count">{checks ? checks.length : '…'}</span>
         </button>
+        <button role="tab" aria-selected={tab === 'api'} onClick={() => selectTab('api')}>
+          API keys
+        </button>
         <button role="tab" aria-selected={tab === 'settings'} onClick={() => selectTab('settings')}>
           Settings
         </button>
@@ -298,6 +302,7 @@ export function AccountView({ initialTab, welcome, verified, confirm }: { initia
         </section>
       ) : null}
 
+      {tab === 'api' ? <ApiKeys onFlash={setFlash} /> : null}
       {tab === 'settings' ? <Settings onFlash={setFlash} /> : null}
     </div>
   );

@@ -19,6 +19,7 @@ import {
 } from '@/components/tools/audit-client';
 import type { AuditResult } from '@/lib/audit-engine';
 import { verdictLabel } from '@/lib/utils';
+import { CompareHistory } from '@/components/tools/CompareHistory';
 
 type Side = 'a' | 'b';
 
@@ -274,7 +275,10 @@ export default function ComparePage() {
                     </div>
                   </div>
                 ) : both ? (
-                  <CompareTable a={ra!} b={rb!} />
+                  <>
+                    <CompareTable a={ra!} b={rb!} />
+                    <CompareHistory a={ra!} b={rb!} />
+                  </>
                 ) : (
                   <div className="dh-callout" data-tone="mid">
                     <strong>Nothing to compare yet.</strong> A comparison needs two checked profiles. Type in the missing

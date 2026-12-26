@@ -116,7 +116,11 @@ const CONTENTS = [
 ];
 
 const GET_CURL = `curl "https://isshereal.com/api/audit?handle=nasa&platform=instagram"
-# A saved profile: answers without a live read`;
+# A saved profile: answers without a live read
+
+# With a free API key (optional):
+curl -H "Authorization: Bearer ih_live_YOUR_KEY" \\
+  "https://isshereal.com/api/audit?handle=nasa&platform=instagram"`;
 
 const POST_CURL = `curl -X POST "https://isshereal.com/api/audit" \\
   -H "Content-Type: application/json" \\
@@ -261,9 +265,17 @@ export default function ApiDocsPage() {
                       server, a script or a terminal works.
                     </p>
                     <p>
-                      The API needs no keys and no account. Requests are counted against the IP address they arrive
-                      from, at 60 a minute. The count is kept in server memory, so treat 60 as a ceiling rather than
-                      a promise.
+                      The API works without a key. Requests without one are counted against the IP address they
+                      arrive from, at 60 a minute. That count is kept in server memory, so treat 60 as a ceiling
+                      rather than a promise.
+                    </p>
+                    <p>
+                      For steadier limits, make a free key under{' '}
+                      <Link href="/account?tab=api">Account → API keys</Link> (up to 3 per account). A key allows 120
+                      requests a minute and 1,000 a day (reset at midnight UTC), wherever you call from. Send it as{' '}
+                      <code>Authorization: Bearer ih_live_…</code>. A wrong or revoked key gets <code>401</code>; going
+                      over a limit gets <code>429</code>. Keys are shown once, so keep yours somewhere safe and revoke it
+                      if it leaks.
                     </p>
                     <p>
                       Successful responses are cacheable for a day (<code>s-maxage=86400</code>). Two calls for the

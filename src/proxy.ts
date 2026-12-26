@@ -62,7 +62,11 @@ export function proxy(request: NextRequest) {
       request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
       'unknown';
 
-    if (isRateLimited(ip)) {
+    // Requests with an isshereal API key are limited per key in the route
+    // (see src/lib/server/apikey.ts); invalid keys are refused there.
+    const keyed = pathname === '/api/audit' && /^Bearer\s+ih_live_/.test(request.headers.get('authorization') || '');
+
+    if (!keyed && isRateLimited(ip)) {
       return new NextResponse(
         JSON.stringify({ error: 'Too many requests. Please try again later.' }),
         {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, now } from '@/lib/server/env';
 import { currentUser, publicUser, clearSessionCookie, endAllSessions, type User } from '@/lib/server/session';
 import { hashPassword, verifyPassword, passwordProblem } from '@/lib/server/crypto';
+import { createApiKey, listApiKeys, API_KEYS_PER_USER, API_DAILY_LIMIT, API_MINUTE_LIMIT } from '@/lib/server/apikey';
 
 /**
  * Signed-in user's own data.
@@ -14,6 +15,9 @@ import { hashPassword, verifyPassword, passwordProblem } from '@/lib/server/cryp
  *   PATCH  /api/me/watchlist   { reportId, alerts?, note? }
  *   PATCH  /api/me/settings    { name?, alertEmails? }
  *   POST   /api/me/password    { current?, password }
+ *   GET    /api/me/keys        API keys (no secrets) with today's usage
+ *   POST   /api/me/keys        { name }  create; the key is returned once
+ *   DELETE /api/me/keys        { id }    revoke
  *   GET    /api/me/export      all account data as JSON
  *   DELETE /api/me/account     { confirm: "delete" }
  */
@@ -209,16 +213,37 @@ async function handle(req: NextRequest, resource: string, method: string) {
       return json({ ok: true });
     }
 
+    case 'GET keys': {
+      return json({ keys: await listApiKeys(d, user.id), limits: { perDay: API_DAILY_LIMIT, perMinute: API_MINUTE_LIMIT, keys: API_KEYS_PER_USER } });
+    }
+    case 'POST keys': {
+      if (!user.email_verified_at) return json({ error: 'Confirm your email first, then create a key.' }, 403);
+      const b = await body(req);
+      const name = (typeof b.name === 'string' ? b.name.trim().slice(0, 60) : '') || 'My key';
+      const n = await d.prepare('SELECT COUNT(*) AS n FROM api_keys WHERE user_id = ? AND revoked_at IS NULL').bind(user.id).first<{ n: number }>();
+      if ((n?.n ?? 0) >= API_KEYS_PER_USER) return json({ error: `You can have ${API_KEYS_PER_USER} keys. Revoke one to make another.` }, 409);
+      const created = await createApiKey(d, user.id, name);
+      return json({ ok: true, key: created });
+    }
+    case 'DELETE keys': {
+      const b = await body(req);
+      if (typeof b.id !== 'string') return json({ error: 'Missing key.' }, 400);
+      await d.prepare('UPDATE api_keys SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL').bind(now(), b.id, user.id).run();
+      return json({ ok: true });
+    }
+
     case 'GET export': {
       const [checks, watch] = await Promise.all([
         d.prepare('SELECT report_id, saved_at FROM saved_checks WHERE user_id = ? ORDER BY saved_at DESC').bind(user.id).all(),
         d.prepare('SELECT report_id, added_at, baseline_followers, baseline_fake_pct, note, alerts FROM watchlist WHERE user_id = ?').bind(user.id).all(),
       ]);
+      const keys = await listApiKeys(d, user.id);
       const payload = {
         exportedAt: new Date().toISOString(),
         account: publicUser(user),
         savedChecks: checks.results,
         watchlist: watch.results,
+        apiKeys: keys.map(({ name, prefix, createdAt, lastUsedAt }) => ({ name, prefix, createdAt, lastUsedAt })),
       };
       return new NextResponse(JSON.stringify(payload, null, 2), {
         headers: {
@@ -237,6 +262,8 @@ async function handle(req: NextRequest, resource: string, method: string) {
         d.prepare('DELETE FROM email_tokens WHERE user_id = ? OR email = ?').bind(user.id, user.email),
         d.prepare('DELETE FROM saved_checks WHERE user_id = ?').bind(user.id),
         d.prepare('DELETE FROM watchlist WHERE user_id = ?').bind(user.id),
+        d.prepare('DELETE FROM api_usage WHERE key_id IN (SELECT id FROM api_keys WHERE user_id = ?)').bind(user.id),
+        d.prepare('DELETE FROM api_keys WHERE user_id = ?').bind(user.id),
         d.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
       ]);
       const res = json({ ok: true });

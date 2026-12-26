@@ -16,7 +16,7 @@ export default async function AccountPage({
 }) {
   const sp = await searchParams;
   const t = one(sp.tab);
-  const tab = t === 'checks' || t === 'settings' ? t : 'watchlist';
+  const tab = t === 'checks' || t === 'settings' || t === 'api' ? t : 'watchlist';
   return (
     <div className="dh ih-page">
       <div className="dh-wrap">
