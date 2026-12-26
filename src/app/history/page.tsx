@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Avatar, Badge, PageHead, Section, scoreTone } from '@/components/direct/Kit';
 import { Glyph, platformGlyph } from '@/components/Glyph';
 import { verdictLabel } from '@/lib/utils';
+import { HistorySync } from '@/components/account/HistorySync';
 
 /**
  * A saved check as it sits in localStorage under `audit_<id>`.
@@ -231,10 +232,13 @@ export default function HistoryPage() {
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Your past checks' }]}
         pill="Saved in this browser only"
         title="Your past checks"
-        lede="Every check you run is saved here automatically, newest first. Your history lives in this browser. Nothing on this page is sent anywhere."
+        lede="Every check you run is saved here automatically, newest first. This list lives in this browser; with a free account your checks are also kept on every device."
       />
 
       <Section labelledBy="history-list-title">
+        <div style={{ marginBottom: 20 }}>
+          <HistorySync />
+        </div>
         <div className="hx-bar">
           <div className="hx-bar__text">
             <h2 id="history-list-title" className="hx-bar__title" ref={listTitleRef} tabIndex={-1}>

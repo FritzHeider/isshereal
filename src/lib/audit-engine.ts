@@ -942,18 +942,15 @@ export function calculateProfileScore(params: {
   const realPct = 100 - fakePct;
   const verdict = verdictLabel(score);
 
-  let suspiciousSpike = 'Sustained organic velocity consistent with platform baselines';
-  if (score < 50) {
-    suspiciousSpike = 'Velocity anomaly: concentrated follower burst detected in previous cycles';
-  } else if (score < 75) {
-    suspiciousSpike = 'Minor follower inflow fluctuation detected';
-  }
+  // Growth is judged from stored history by the API (see growthFinding);
+  // the engine alone has a single point in time, so it claims nothing.
+  const suspiciousSpike = 'Follower history builds with each check.';
 
   if (riskSignals.length === 0) {
-    riskSignals.push('Zero active engagement pod or automated script signatures detected');
+    riskSignals.push('No red flags in the public numbers');
   }
   if (verifiedSignals.length === 0) {
-    verifiedSignals.push('Public profile indexed and verifiable in standard registries');
+    verifiedSignals.push('Public profile with readable follower, following and post counts');
   }
 
   return {

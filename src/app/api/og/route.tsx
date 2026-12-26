@@ -84,11 +84,15 @@ export async function GET(req: NextRequest) {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <div style={{ width: 44, height: 44, borderRadius: 10, background: ACCENT, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg width="28" height="28" viewBox="0 0 64 64">
-                <path d="M14 33.5l11 11 25-26" fill="none" stroke="#ffffff" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+              <svg width="40" height="40" viewBox="0 0 64 64">
+                <circle cx="27" cy="27" r="13.5" fill="none" stroke="#ffffff" strokeWidth="5" />
+                <path d="M27 16.5a10.5 10.5 0 0 0 0 21z" fill="#ffffff" />
+                <path d="M37.5 37.5L48 48" stroke="#ffffff" strokeWidth="7" strokeLinecap="round" />
               </svg>
             </div>
-            <span style={{ fontSize: 34, fontWeight: 800, letterSpacing: -1 }}>isshereal</span>
+            <span style={{ display: 'flex', fontSize: 34, fontWeight: 800, letterSpacing: -1 }}>
+              isshe<span style={{ color: ACCENT }}>real</span>
+            </span>
           </div>
           <span style={{ display: 'flex', fontSize: 22, fontWeight: 500, color: ACCENT, background: ACCENT_SOFT, padding: '8px 18px', borderRadius: 999 }}>
             Free · No sign-up · Nothing locked

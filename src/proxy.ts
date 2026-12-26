@@ -23,6 +23,12 @@ function isRateLimited(ip: string): boolean {
   return entry.count > RATE_LIMIT;
 }
 
+const ALLOWED_ORIGINS = [
+  'https://isshereal.com',
+  'https://www.isshereal.com',
+  'https://isshereal.blueloke.workers.dev',
+];
+
 // ── Security headers applied to every response ───────────────────────────
 const SECURITY_HEADERS: Record<string, string> = {
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
@@ -70,6 +76,19 @@ export function proxy(request: NextRequest) {
       );
     }
 
+    // Cross-site request check for state-changing API calls. Browsers send
+    // Origin on POST/PATCH/DELETE; a request from another site is refused.
+    // Server-to-server calls (the scheduled job) send no Origin.
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
+      const origin = request.headers.get('origin');
+      if (origin && origin !== request.nextUrl.origin && !ALLOWED_ORIGINS.includes(origin)) {
+        return new NextResponse(JSON.stringify({ error: 'Cross-site request refused' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json', ...SECURITY_HEADERS },
+        });
+      }
+    }
+
     if (request.url.length > 2048) {
       return new NextResponse(
         JSON.stringify({ error: 'Request URI too long' }),
@@ -87,9 +106,7 @@ export function proxy(request: NextRequest) {
   // ── CORS: restrict API to same-origin only ─────────────────────────────
   if (pathname.startsWith('/api/')) {
     const origin = request.headers.get('origin');
-    const allowedOrigins = ['https://isshereal.com', 'https://www.isshereal.com'];
-
-    if (origin && !allowedOrigins.includes(origin)) {
+    if (origin && !ALLOWED_ORIGINS.includes(origin)) {
       if (!origin.startsWith('http://localhost:')) {
         response.headers.set('Access-Control-Allow-Origin', 'https://isshereal.com');
       }

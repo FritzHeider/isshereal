@@ -76,9 +76,9 @@ const POST_RESPONSE = {
     realPct: 43,
     avatarImage: '',
     engagementRate: 'Not shared',
-    suspiciousSpike: 'Velocity anomaly: concentrated follower burst detected in previous cycles',
+    suspiciousSpike: 'First check on file. Follower history builds from here.',
     riskSignals: ['High following count relative to audience size indicates automated follow-unfollow loops'],
-    verifiedSignals: ['Public profile indexed and verifiable in standard registries'],
+    verifiedSignals: ['Public profile with readable follower, following and post counts'],
     isLive: true,
     timestamp: '2026-12-07T09:02:29.954Z',
   },
@@ -168,7 +168,7 @@ const REPORT_FIELDS: [string, string, string][] = [
   ['fakePct', 'number', 'Fake share. Always 100 minus realPct.'],
   ['avatarImage', 'string', 'Avatar URL. A generated initials image when none was available.'],
   ['engagementRate', 'string', 'Measured from likes and comments when available or sent; otherwise "Not shared".'],
-  ['suspiciousSpike', 'string', 'One-line note on growth, chosen from the score band.'],
+  ['suspiciousSpike', 'string', 'One-line note on follower growth, read from the stored history of earlier checks. Says so when this is the first check on file.'],
   ['riskSignals', 'string[]', 'Risk signals: what counted against the profile.'],
   ['verifiedSignals', 'string[]', 'Positive signals: what counted for it.'],
   ['isLive', 'boolean', 'True when numbers were measured or verified; false when the platform could not be reached.'],
@@ -261,7 +261,7 @@ export default function ApiDocsPage() {
                       server, a script or a terminal works.
                     </p>
                     <p>
-                      There are no keys and no accounts. Requests are counted against the IP address they arrive
+                      The API needs no keys and no account. Requests are counted against the IP address they arrive
                       from, at 60 a minute. The count is kept in server memory, so treat 60 as a ceiling rather than
                       a promise.
                     </p>

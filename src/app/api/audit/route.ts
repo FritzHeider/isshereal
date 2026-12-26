@@ -17,6 +17,42 @@ import {
   parseProfileInput,
   type SupportedPlatform,
 } from '@/lib/handle-parser';
+import type { AuditResult } from '@/lib/audit-engine';
+import { maybeDb, now } from '@/lib/server/env';
+import { persistReport, storedReport, history, growthFinding, type ReportSource } from '@/lib/server/reports';
+import { currentUser } from '@/lib/server/session';
+
+/**
+ * Store a finished report (permanent links, history), describe growth from
+ * the stored history instead of guessing, and file it in the signed-in
+ * user's saved checks. Storage problems never block the report itself.
+ */
+async function finalize(audit: AuditResult, source: ReportSource, req: NextRequest): Promise<AuditResult> {
+  try {
+    const d = await maybeDb();
+    if (!d || !audit.followersCount) return audit;
+    await persistReport(d, audit, source);
+    if (source !== 'manual') {
+      const points = await history(d, audit.id);
+      audit.suspiciousSpike = growthFinding(points).text;
+    }
+    const user = await currentUser(req);
+    if (user) {
+      await d
+        .prepare('INSERT INTO saved_checks (user_id, report_id, saved_at) VALUES (?, ?, ?) ON CONFLICT(user_id, report_id) DO UPDATE SET saved_at = excluded.saved_at')
+        .bind(user.id, audit.id.toLowerCase(), now())
+        .run();
+    }
+  } catch (err) {
+    console.error('report storage failed', err);
+  }
+  return audit;
+}
+
+/** Signed-in requests must not be cached by shared caches. */
+function cacheFor(req: NextRequest, headers: Record<string, string>): Record<string, string> {
+  return req.cookies.get('ih_session') ? { 'Cache-Control': 'private, no-store' } : headers;
+}
 
 // ── Security & caching constants ─────────────────────────────────────────
 const MAX_NUMERIC_VALUE = 100_000_000_000; // 100B cap
@@ -123,6 +159,7 @@ export async function POST(req: NextRequest) {
         isVerified: true,
       });
       await saveAuditToEdgeCache(audit);
+      await finalize(audit, 'curated', req);
       return NextResponse.json({ success: true, report: audit }, { headers: noCacheHeaders });
     }
 
@@ -150,12 +187,14 @@ export async function POST(req: NextRequest) {
       });
 
       await saveAuditToEdgeCache(audit);
+      await finalize(audit, 'manual', req);
       return NextResponse.json({ success: true, report: audit }, { headers: noCacheHeaders });
     }
 
     // 3. Check edge cache before hitting live scrapers
     const cached = await getAuditFromEdgeCache(cleanHandle, platformDisplay);
     if (cached) {
+      await finalize(cached, 'live', req);
       return NextResponse.json({ success: true, report: cached }, { headers: noCacheHeaders });
     }
 
@@ -177,6 +216,7 @@ export async function POST(req: NextRequest) {
       });
 
       await saveAuditToEdgeCache(audit);
+      await finalize(audit, 'live', req);
       return NextResponse.json({ success: true, report: audit }, { headers: noCacheHeaders });
     }
 
@@ -227,10 +267,20 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid handle format' }, { status: 400 });
   }
 
-  // 1. Check in-memory + Cloudflare Edge Cache (platform-scoped)
+  // 1. Check in-memory + Cloudflare Edge Cache (platform-scoped), then the
+  //    database, which keeps report links working permanently.
   const cached = await getAuditFromEdgeCache(cleanHandle, platformDisplay);
   if (cached) {
-    return NextResponse.json({ success: true, report: cached }, { headers: liveCacheHeaders });
+    return NextResponse.json({ success: true, report: cached }, { headers: cacheFor(req, liveCacheHeaders) });
+  }
+  try {
+    const d = await maybeDb();
+    const stored = d ? await storedReport(d, `${platform}_${cleanHandle}`) : null;
+    if (stored && stored.followersCount > 0) {
+      return NextResponse.json({ success: true, report: stored }, { headers: cacheFor(req, liveCacheHeaders) });
+    }
+  } catch (err) {
+    console.error('stored report lookup failed', err);
   }
 
   // 2. Check verified real profiles (platform-scoped)
@@ -247,7 +297,8 @@ export async function GET(req: NextRequest) {
       isVerified: true,
     });
     await saveAuditToEdgeCache(audit);
-    return NextResponse.json({ success: true, report: audit }, { headers: liveCacheHeaders });
+    await finalize(audit, 'curated', req);
+    return NextResponse.json({ success: true, report: audit }, { headers: cacheFor(req, liveCacheHeaders) });
   }
 
   // 3. Try live scraping
@@ -268,7 +319,8 @@ export async function GET(req: NextRequest) {
     });
 
     await saveAuditToEdgeCache(audit);
-    return NextResponse.json({ success: true, report: audit }, { headers: liveCacheHeaders });
+    await finalize(audit, 'live', req);
+    return NextResponse.json({ success: true, report: audit }, { headers: cacheFor(req, liveCacheHeaders) });
   }
 
   // 4. Return unverified baseline — NEVER show fake data or cache failure

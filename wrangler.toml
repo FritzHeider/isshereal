@@ -2,7 +2,7 @@ name = "isshereal"
 account_id = "fd2ff8c29a6d58c479032efea6c9ea62"
 compatibility_date = "2026-04-01"
 compatibility_flags = ["nodejs_compat"]
-main = ".open-next/worker.js"
+main = "worker.ts"
 workers_dev = true
 
 [assets]
@@ -17,6 +17,24 @@ custom_domain = true
 pattern = "www.isshereal.com"
 custom_domain = true
 
+# App database: accounts, sessions, stored reports, history, watchlists.
+# Apply schema changes with: npx wrangler d1 migrations apply isshereal-app --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "isshereal-app"
+database_id = "d2d81263-a282-47bc-bf39-c95bf2684b6e"
+migrations_dir = "migrations"
+
+# Cloudflare Email Sending (isshereal.com is onboarded): sign-in links,
+# email confirmation, password resets and watchlist alerts.
+[[send_email]]
+name = "EMAIL"
+
+# Daily watchlist refresh (worker.ts -> /api/cron/refresh). Needs the
+# CRON_SECRET secret: npx wrangler secret put CRON_SECRET
+[triggers]
+crons = ["17 9 * * *"]
+
 [limits]
 cpu_ms = 30000
 
@@ -28,6 +46,10 @@ WEB_USE_SERVICE_URL = "https://isshereal-scraper.fly.dev"
 #   npx wrangler secret put WEB_USE_API_KEY
 # (and the same value as API_KEY on the Fly app isshereal-scraper).
 # For local dev put it in .dev.vars, which git ignores.
+SITE_URL = "https://isshereal.com"
+# Google sign-in turns on when both secrets exist:
+#   npx wrangler secret put GOOGLE_CLIENT_ID
+#   npx wrangler secret put GOOGLE_CLIENT_SECRET
 RAPIDAPI_HOST = "best-instagram-scraper-free-1000-calls.p.rapidapi.com"
 
 [observability]

@@ -57,14 +57,14 @@ const CLAUSES: Clause[] = [
   },
   {
     id: 'pr-03',
-    title: 'Caching and storage in your browser',
+    title: 'Storage, history and accounts',
     body: (
       <>
         <p>
-          To keep the site fast and to avoid asking the platforms the same question again and again, finished reports
-          for a handle are kept for a short time: in our server’s memory (the most recent 500 reports at most) and in
-          Cloudflare’s shared cache for up to 24 hours. These copies hold only the public numbers and the result. In
-          addition:
+          Finished reports are stored in our database so report links keep working and so we can show a profile’s
+          follower history and how it ranks against other checked profiles. A stored report holds only the public
+          numbers and the result, never who asked. Copies are also kept briefly in server memory and in Cloudflare’s
+          shared cache for up to 24 hours. In addition:
         </p>
         <ul>
           <li>
@@ -73,6 +73,13 @@ const CLAUSES: Clause[] = [
             servers.
           </li>
           <li>You can clear your local history at any time from the History page.</li>
+          <li>
+            <strong>Free accounts (optional).</strong> If you create an account we store your email address, an
+            optional name, a salted password hash (never the password), and the checks and watchlist you keep. Sign-in
+            uses a secure, HTTP-only cookie. Google sign-in, if you use it, gives us only your name, email and profile
+            picture. We send email only for sign-in links, confirmation, password resets and watchlist alerts you can
+            turn off. You can download your data or delete your account at any time from Settings.
+          </li>
         </ul>
       </>
     ),
@@ -118,7 +125,7 @@ export default function PrivacyPage() {
       lede="isshereal.com was built on one rule: we never want, and never ask for, access to your private accounts or credentials."
       updated="October 2026"
       effective="September 2026"
-      revision="October 2026, wording clarified. No commitment changed."
+      revision="December 2026: added optional free accounts and stored report history."
       summary={
         <div className="dh-callout docs-summary" data-tone="info" role="note" aria-labelledby="privacy-summary-title">
           <h2 id="privacy-summary-title" className="docs-summary__title">

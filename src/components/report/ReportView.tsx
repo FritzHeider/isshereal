@@ -13,6 +13,7 @@ import { NumbersForm } from '@/components/report/NumbersForm';
 import { EngagementScale } from '@/components/report/EngagementScale';
 import { ReportSummary } from '@/components/report/ReportSummary';
 import { ShareActions } from '@/components/report/ShareActions';
+import { ReportTools, ReportInsights, useReportInsights } from '@/components/report/ReportExtras';
 import { ReportPageJsonLd } from '@/components/JsonLd';
 
 export type Report = AuditResult & { needsVerification?: boolean };
@@ -68,6 +69,7 @@ export function ReportView({
   const [editPosts, setEditPosts] = useState(fmt(initial?.postsCount));
   const [editLikes, setEditLikes] = useState('');
   const [editComments, setEditComments] = useState('');
+  const insights = useReportInsights(report && !report.needsVerification && report.followersCount > 0 ? report.id : undefined);
 
   const fill = (r: { followersCount?: number; followingCount?: number; postsCount?: number }) => {
     if (r.followersCount) setEditFollowers(r.followersCount.toLocaleString('en-US'));
@@ -163,6 +165,21 @@ export function ReportView({
       avatarUrl: report?.avatarImage || '',
     });
     updated.needsVerification = false;
+    // Save on the server too, so it lands in the account's saved checks and
+    // the report link works on other devices. The page doesn't wait for it.
+    fetch('/api/audit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        handle: cleanHandle,
+        platform: (updated.platform || formatPlatformName(platformHint)).toLowerCase(),
+        followers,
+        following: cleanNumber(editFollowing),
+        posts: cleanNumber(editPosts),
+        likes: editLikes.trim() ? cleanNumber(editLikes) : undefined,
+        comments: editComments.trim() ? cleanNumber(editComments) : undefined,
+      }),
+    }).catch(() => undefined);
     setReport(updated);
     setAdjusting(false);
     setPhase('ready');
@@ -327,6 +344,7 @@ export function ReportView({
             </button>
             <ShareActions handle={handle} name={name} platform={platform} realPct={realPct} fakePct={fakePct} verdict={verdictWords} tone={tone} />
           </div>
+          <ReportTools reportId={report.id} handle={report.handle} platform={report.platform} insights={insights.data} reload={insights.reload} />
         </div>
       </header>
 
@@ -432,6 +450,8 @@ export function ReportView({
           </div>
         </div>
       </section>
+
+      <ReportInsights insights={insights.data} fakePct={fakePct} />
 
       {/* Details */}
       <section className="dh-section dh-section--tint" aria-labelledby="details-title">

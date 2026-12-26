@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 64">
+  
+  <rect x="0" y="0" width="64" height="64" rx="14" fill="#2457d6"/>
+  <g>
+  <circle cx="27" cy="27" r="13.5" fill="none" stroke="#ffffff" stroke-width="5"/>
+  <path d="M27 16.5a10.5 10.5 0 0 0 0 21z" fill="#ffffff"/>
+  <path d="M37.5 37.5L48 48" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+  </g>
+  <text x="80" y="44" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="36" font-weight="800" letter-spacing="-0.7"><tspan fill="#0f172a">isshe</tspan><tspan fill="#2457d6">real</tspan></text>
+</svg>

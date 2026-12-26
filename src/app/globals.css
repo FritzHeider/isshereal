@@ -2,6 +2,7 @@
    Order matters: tokens.css declares the cascade layer order first. */
 @import "../../design/tokens.css";
 @import "../styles/pages/direct.css";
+@import "../styles/pages/account.css";
 @import "../styles/pages/kit.css";
 @import "../styles/pages/analyze.css";
 @import "../styles/pages/report.css";
